@@ -1,6 +1,7 @@
 import type { DateKey } from "@/types/booking";
 import type {
   Availability,
+  BlockedRange,
   PartnerCarInput,
   PartnerCarView,
   PartnerReservationFilters,
@@ -23,7 +24,7 @@ import type {
  *   DELETE /partners/me/cars/:id
  *   POST   /partners/me/cars/:id/images   (photo for an existing car)    POST /partners/me/car-images   (new car)
  *   GET    /partners/me/cars/:id/availability?startDate=&endDate=   (calendar of an own car, published or not)
- *   PUT    /partners/me/cars/:id/availability   { dates, status }   (409 when a day is booked)
+ *   PUT    /partners/me/cars/:id/availability   { dates, status, reason? }   (409 when a day is booked, 422 for past dates)
  *   GET    /partners/me/reservations?status=&carId=&search=     (own cars only)
  *   GET    /partners/me/reservations/stats    GET /partners/me/reservations/:id   (404 for anyone else's)
  *   PATCH  /partners/me/reservations/:id/approve | /reject {reason} | /complete
@@ -47,7 +48,9 @@ export interface PartnerDataRepository {
   /** One row per day of the month, with "booked" days included and read-only. */
   getAvailability(partnerId: string, carId: string, month: DateKey): Promise<Availability[]>;
   /** Marks days available or unavailable. Rejects the whole request if any day is booked. */
-  setAvailability(partnerId: string, carId: string, dates: DateKey[], status: "available" | "unavailable"): Promise<void>;
+  setAvailability(partnerId: string, carId: string, dates: DateKey[], status: "available" | "unavailable", reason?: string): Promise<void>;
+  /** The days the owner blocked from today on (up to a year), grouped into ranges with their reasons. */
+  listBlockedRanges(partnerId: string, carId: string): Promise<BlockedRange[]>;
 
   listReservations(partnerId: string, filters?: PartnerReservationFilters): Promise<PartnerReservationView[]>;
   /** Includes the status history. */

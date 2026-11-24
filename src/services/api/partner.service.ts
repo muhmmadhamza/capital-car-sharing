@@ -92,8 +92,11 @@ export const partnerService = {
     return data;
   },
 
-  async setCarAvailability(id: number | string, dates: string[], status: 'available' | 'unavailable'): Promise<CarAvailability> {
-    const { data } = await api.put<CarAvailability>(`/partners/me/cars/${id}/availability`, { dates, status });
+  /** Blocks ('unavailable', optional reason) or re-opens ('available') days. Booked days are refused with 409. */
+  async setCarAvailability(id: number | string, dates: string[], status: 'available' | 'unavailable', reason?: string): Promise<CarAvailability> {
+    const body: { dates: string[]; status: string; reason?: string } = { dates, status };
+    if (reason && reason.trim()) body.reason = reason.trim();
+    const { data } = await api.put<CarAvailability>(`/partners/me/cars/${id}/availability`, body);
     return data;
   },
 };

@@ -82,6 +82,8 @@ export interface CarAvailability {
   availableDates: string[];
   unavailableDates: string[];
   bookedDates: string[];
+  /** Owner endpoints only: why each blocked day was blocked. Never sent by the public endpoint. */
+  blockedDetails?: { date: string; reason: string | null; blockedAt?: string | null }[];
 }
 
 export type ReservationStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rejected';

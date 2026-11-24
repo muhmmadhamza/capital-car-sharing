@@ -1,6 +1,6 @@
 import { addDays, addMonths, daysInMonth, dateOf, nowWall } from "@/lib/date";
 import type { CarInput } from "@/types/api";
-import type { Availability, CarDayStatus, PartnerCarStatus } from "@/types/partner";
+import type { Availability, BlockedRange, CarDayStatus, PartnerCarStatus } from "@/types/partner";
 import { partnerService } from "../api/partner.service";
 import { guard, isServiceError, ServiceError } from "../errors";
 import { numericId, toDateKey } from "../mappers/common";
@@ -92,15 +92,36 @@ export const apiPartnerDataRepository: PartnerDataRepository = {
     const a = await guard(() => partnerService.getCarAvailability(id, { startDate, endDate }));
     const booked = new Set((a.bookedDates ?? []).map(toDateKey));
     const blocked = new Set((a.unavailableDates ?? []).map(toDateKey));
+    const reasons = new Map((a.blockedDetails ?? []).map((d) => [toDateKey(d.date), d.reason]));
     return Array.from({ length: daysInMonth(startDate) }, (_, i): Availability => {
       const date = addDays(startDate, i);
       const status: CarDayStatus = booked.has(date) ? "booked" : blocked.has(date) ? "unavailable" : "available";
-      return { id: `${carId}:${date}`, carId, date, status };
+      return { id: `${carId}:${date}`, carId, date, status, reason: status === "unavailable" ? (reasons.get(date) ?? null) : undefined };
     });
   },
 
-  async setAvailability(_partnerId, carId, dates, status) {
-    await guard(() => partnerService.setCarAvailability(requireId(carId), dates.map(dateOf), status), "conflict");
+  async setAvailability(_partnerId, carId, dates, status, reason) {
+    await guard(() => partnerService.setCarAvailability(requireId(carId), dates.map(dateOf), status, reason), "conflict");
+  },
+
+  async listBlockedRanges(_partnerId, carId) {
+    const id = requireId(carId);
+    // One request (the API allows at most 366 days). It starts a day early so a browser/server time-zone difference
+    // cannot hide today; days before the SERVER's today are dropped below.
+    const startDate = addDays(dateOf(nowWall()), -1);
+    const a = await guard(() => partnerService.getCarAvailability(id, { startDate, endDate: addDays(startDate, 364) }));
+    const serverToday = a.today ? toDateKey(a.today) : startDate;
+    const ranges: BlockedRange[] = [];
+    for (const d of [...(a.blockedDetails ?? [])].sort((x, y) => x.date.localeCompare(y.date))) {
+      const date = toDateKey(d.date);
+      if (date < serverToday) continue;
+      const last = ranges[ranges.length - 1];
+      if (last && last.reason === (d.reason ?? null) && addDays(last.endDate, 1) === date) {
+        last.endDate = date;
+        last.days += 1;
+      } else ranges.push({ startDate: date, endDate: date, days: 1, reason: d.reason ?? null });
+    }
+    return ranges;
   },
 
   async listReservations(_partnerId, filters = {}) {

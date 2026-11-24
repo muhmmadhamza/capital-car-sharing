@@ -109,6 +109,16 @@ export interface Availability {
   carId: string;
   date: DateKey;
   status: CarDayStatus;
+  /** Why the owner blocked this day (only on "unavailable" days, only if one was given). */
+  reason?: string | null;
+}
+
+/** A run of consecutive days the owner blocked with the same reason. */
+export interface BlockedRange {
+  startDate: DateKey;
+  endDate: DateKey;
+  days: number;
+  reason: string | null;
 }
 
 /** Matches the `reservations` table, from the partner's side. */

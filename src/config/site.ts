@@ -2,6 +2,7 @@ export const siteConfig = {
   name: "Capital Car Sharing",
   shortName: "Capital",
   description:
+  
     "Rent verified cars from vetted owners and fleet partners, or list your own vehicle and earn when it's parked.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   /** ISO 4217 code used by formatPrice(). Change once the launch market is decided. */

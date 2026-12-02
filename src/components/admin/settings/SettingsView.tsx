@@ -1,41 +1,87 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { FormAlert, FormField } from "@/components/ui/FormField";
-import { SelectField } from "@/components/ui/FormControls";
-import { CURRENCIES, settingsEqual, validateSettings, type SettingsErrors, type SettingsField } from "@/features/admin/settings";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { formatIsoDateTime } from "@/features/admin/format";
 import { useAsync } from "@/hooks/useAsync";
-import { getSettings, updateSettings } from "@/services/admin/settings.service";
-import { errorMessage, isServiceError } from "@/services/errors";
-import type { AdminSettings } from "@/types/admin";
-import { AdminCard } from "../controls";
-import { ErrorState, LoadingRows, PageHeader, useAdminToast } from "../ui";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
+import { getSettings } from "@/services/admin/settings.service";
+import { cn } from "@/lib/utils";
+import type { AdminSettingsState } from "@/types/admin";
+import { ErrorState, LoadingRows, PageHeader } from "../ui";
+import { BookingSettingsForm } from "./BookingSettingsForm";
+import { GeneralSettingsForm } from "./GeneralSettingsForm";
+import { NotificationSettingsForm } from "./NotificationSettingsForm";
+import { Notice } from "./parts";
+import { PricingSettingsForm } from "./PricingSettingsForm";
+import { SecuritySettings } from "./SecuritySettings";
 
-const FIELDS: SettingsField[] = ["platformName", "contactEmail", "contactPhone", "currency", "defaultDailyRate", "minRentalDays", "maxRentalDays"];
+const TABS = [
+  { key: "general", label: "General" },
+  { key: "booking", label: "Booking" },
+  { key: "pricing", label: "Pricing" },
+  { key: "security", label: "Security" },
+  { key: "notifications", label: "Notifications" },
+] as const;
 
-/** Text boxes keep what the admin typed; numbers are parsed when saving. */
-type Draft = Omit<AdminSettings, "defaultDailyRate" | "minRentalDays" | "maxRentalDays"> & { defaultDailyRate: string; minRentalDays: string; maxRentalDays: string };
+type TabKey = (typeof TABS)[number]["key"];
 
-const toDraft = (s: AdminSettings): Draft => ({ ...s, defaultDailyRate: String(s.defaultDailyRate), minRentalDays: String(s.minRentalDays), maxRentalDays: String(s.maxRentalDays) });
-const fromDraft = (d: Draft): AdminSettings => ({ ...d, defaultDailyRate: Number(d.defaultDailyRate), minRentalDays: Number(d.minRentalDays), maxRentalDays: Number(d.maxRentalDays) });
+const DESCRIPTION = "Website details, booking rules, pricing, your account and notifications.";
 
+const isTab = (value: string): value is TabKey => TABS.some((t) => t.key === value);
+
+/**
+ * Admin > Settings. Every value is loaded from and saved to the API (PostgreSQL). All tabs stay mounted, so a
+ * half-edited form is still there when the admin comes back to its tab; a tab with unsaved edits shows a dot and
+ * leaving the page asks first.
+ */
 export function SettingsView() {
-  const notify = useAdminToast();
   const { data, loading, error, reload, setData } = useAsync(getSettings, []);
-  const [draft, setDraft] = useState<Draft>();
-  const [errors, setErrors] = useState<SettingsErrors>({});
-  const [formError, setFormError] = useState<string>();
-  const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<TabKey>("general");
+  const [dirty, setDirty] = useState<Partial<Record<TabKey, boolean>>>({});
+  const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
 
+  // Reopen the tab from the address (#booking) after a refresh. Read after mount so the server and browser agree.
   useEffect(() => {
-    if (data) setDraft(toDraft(data));
-  }, [data]);
+    const fromHash = window.location.hash.slice(1);
+    if (isTab(fromHash)) setTab(fromHash);
+  }, []);
+
+  const selectTab = useCallback((key: TabKey, focus = false) => {
+    setTab(key);
+    window.history.replaceState(null, "", `#${key}`);
+    if (focus) tabRefs.current[key]?.focus();
+  }, []);
+
+  const setSectionDirty = useCallback((key: TabKey, value: boolean) => setDirty((prev) => (prev[key] === value ? prev : { ...prev, [key]: value })), []);
+  const onDirty = useMemo(
+    () => ({
+      general: (v: boolean) => setSectionDirty("general", v),
+      booking: (v: boolean) => setSectionDirty("booking", v),
+      pricing: (v: boolean) => setSectionDirty("pricing", v),
+      security: (v: boolean) => setSectionDirty("security", v),
+      notifications: (v: boolean) => setSectionDirty("notifications", v),
+    }),
+    [setSectionDirty],
+  );
+
+  useUnsavedChangesWarning(Object.values(dirty).some(Boolean));
+
+  function onTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const index = TABS.findIndex((t) => t.key === tab);
+    let next = index;
+    if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    selectTab(TABS[next].key, true);
+  }
 
   if (loading && !data) {
     return (
       <>
-        <PageHeader title="Settings" description="Platform details and rental defaults." />
+        <PageHeader title="Settings" description={DESCRIPTION} />
         <LoadingRows label="Loading settings" rows={5} />
       </>
     );
@@ -43,110 +89,93 @@ export function SettingsView() {
   if (error && !data) {
     return (
       <>
-        <PageHeader title="Settings" description="Platform details and rental defaults." />
+        <PageHeader title="Settings" description={DESCRIPTION} />
         <ErrorState message={error} onRetry={reload} />
       </>
     );
   }
-  if (!data || !draft) return null;
+  if (!data) return null;
 
-  const dirty = !settingsEqual(fromDraft(draft), data);
-
-  function change<K extends keyof Draft>(key: K, value: Draft[K]) {
-    setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
-    setErrors((prev) => ({ ...prev, [key]: undefined }));
-    setFormError(undefined);
-  }
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!draft) return;
-    const next = fromDraft(draft);
-    const found = validateSettings(next);
-    setErrors(found);
-    setFormError(undefined);
-    if (Object.values(found).some(Boolean)) return;
-
-    setSaving(true);
-    try {
-      const saved = await updateSettings(next);
-      setData(saved);
-      setDraft(toDraft(saved));
-      notify("Settings saved.");
-    } catch (err) {
-      if (isServiceError(err) && err.field && (FIELDS as string[]).includes(err.field)) {
-        setErrors({ [err.field]: err.message });
-      } else {
-        setFormError(errorMessage(err));
-      }
-      notify("Settings were not saved. Check the form and try again.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function onDiscard() {
-    if (!data) return;
-    setDraft(toDraft(data));
-    setErrors({});
-    setFormError(undefined);
-  }
+  const state: AdminSettingsState = data;
+  const { updatedAt, updatedBy } = state.meta;
 
   return (
     <>
-      <PageHeader title="Settings" description="Platform details and rental defaults." />
+      <PageHeader title="Settings" description={DESCRIPTION} />
 
-      <form onSubmit={onSubmit} noValidate className="space-y-6">
-        {formError ? <FormAlert>{formError}</FormAlert> : null}
+      {updatedAt ? (
+        <p className="mb-5 text-xs text-muted">
+          Last saved {formatIsoDateTime(updatedAt)}
+          {updatedBy?.name ? ` by ${updatedBy.name}` : ""}.
+        </p>
+      ) : null}
 
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
-          <AdminCard title="Platform" description="How Capital Car Sharing presents itself and how customers reach it.">
-            <div className="space-y-4">
-              <FormField label="Platform name" name="platformName" autoComplete="off" value={draft.platformName} error={errors.platformName} onChange={(e) => change("platformName", e.target.value)} />
-              <FormField label="Contact email" name="contactEmail" type="email" inputMode="email" autoComplete="off" value={draft.contactEmail} error={errors.contactEmail} onChange={(e) => change("contactEmail", e.target.value)} />
-              <FormField label="Contact phone" name="contactPhone" type="tel" inputMode="tel" autoComplete="off" value={draft.contactPhone} error={errors.contactPhone} onChange={(e) => change("contactPhone", e.target.value)} />
-            </div>
-          </AdminCard>
-
-          <AdminCard title="Rental" description="Defaults used when partners list cars and customers book them.">
-            <div className="space-y-4">
-              <SelectField label="Default currency" value={draft.currency} error={errors.currency} onChange={(e) => change("currency", e.target.value)}>
-                {CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </SelectField>
-              <FormField
-                label="Default daily rate"
-                name="defaultDailyRate"
-                type="number"
-                inputMode="decimal"
-                min={1}
-                step="1"
-                value={draft.defaultDailyRate}
-                error={errors.defaultDailyRate}
-                hint="Suggested price when a partner lists a new car."
-                onChange={(e) => change("defaultDailyRate", e.target.value)}
-              />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Minimum rental (days)" name="minRentalDays" type="number" inputMode="numeric" min={1} step="1" value={draft.minRentalDays} error={errors.minRentalDays} onChange={(e) => change("minRentalDays", e.target.value)} />
-                <FormField label="Maximum rental (days)" name="maxRentalDays" type="number" inputMode="numeric" min={1} step="1" value={draft.maxRentalDays} error={errors.maxRentalDays} onChange={(e) => change("maxRentalDays", e.target.value)} />
-              </div>
-            </div>
-          </AdminCard>
+      {state.warnings.length ? (
+        <div className="mb-6 space-y-3">
+          {state.warnings.map((w) => (
+            <Notice key={w}>{w}</Notice>
+          ))}
         </div>
+      ) : null}
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
-          {dirty ? <p className="text-sm text-muted sm:mr-auto" role="status">You have unsaved changes.</p> : null}
-          <Button variant="outline-navy" onClick={onDiscard} disabled={!dirty || saving}>
-            Discard changes
-          </Button>
-          <Button type="submit" variant="navy" disabled={saving}>
-            {saving ? "Saving…" : "Save changes"}
-          </Button>
+      <div className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div role="tablist" aria-label="Settings sections" onKeyDown={onTabKeyDown} className="flex min-w-max gap-1 border-b border-navy-900/15">
+          {TABS.map((t) => {
+            const active = t.key === tab;
+            return (
+              <button
+                key={t.key}
+                ref={(el) => {
+                  tabRefs.current[t.key] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`settings-tab-${t.key}`}
+                aria-selected={active}
+                aria-controls={`settings-panel-${t.key}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectTab(t.key)}
+                className={cn(
+                  "relative -mb-px inline-flex h-11 items-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gold-500",
+                  active ? "border-gold-500 text-navy-900" : "border-transparent text-muted hover:text-navy-900",
+                )}
+              >
+                {t.label}
+                {dirty[t.key] ? (
+                  <>
+                    <span aria-hidden="true" className="h-2 w-2 rounded-full bg-gold-500" />
+                    <span className="sr-only">(unsaved changes)</span>
+                  </>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
-      </form>
+      </div>
+
+      <Panel tab="general" active={tab}>
+        <GeneralSettingsForm state={state} onSaved={setData} onDirtyChange={onDirty.general} />
+      </Panel>
+      <Panel tab="booking" active={tab}>
+        <BookingSettingsForm state={state} onSaved={setData} onDirtyChange={onDirty.booking} />
+      </Panel>
+      <Panel tab="pricing" active={tab}>
+        <PricingSettingsForm state={state} onSaved={setData} onDirtyChange={onDirty.pricing} />
+      </Panel>
+      <Panel tab="security" active={tab}>
+        <SecuritySettings onDirtyChange={onDirty.security} />
+      </Panel>
+      <Panel tab="notifications" active={tab}>
+        <NotificationSettingsForm state={state} onSaved={setData} onDirtyChange={onDirty.notifications} />
+      </Panel>
     </>
+  );
+}
+
+function Panel({ tab, active, children }: { tab: TabKey; active: TabKey; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} hidden={tab !== active} tabIndex={0} className="focus-visible:outline-none">
+      {children}
+    </div>
   );
 }

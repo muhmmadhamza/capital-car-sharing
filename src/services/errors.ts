@@ -28,6 +28,8 @@ export class ServiceError extends Error {
     public readonly field?: string,
     /** Set with code "verification_required". */
     public readonly verificationStatus?: string,
+    /** Every message the API listed for a rejected form (the first one is also `message`). */
+    public readonly details?: string[],
   ) {
     super(message);
     this.name = "ServiceError";
@@ -60,7 +62,7 @@ export function toServiceError(e: unknown, fallback: ServiceErrorCode = "invalid
   if (e.status === 404) return new ServiceError("not_found", e.message);
   if (e.status === 409) return new ServiceError(/e-?mail/i.test(e.message) ? "email_taken" : "conflict", e.message, /e-?mail/i.test(e.message) ? "email" : undefined);
   if (e.status >= 500) return new ServiceError("network", "The server had a problem. Please try again in a moment.");
-  return new ServiceError(fallback, e.errors?.[0] ?? e.message);
+  return new ServiceError(fallback, e.errors?.[0] ?? e.message, undefined, undefined, e.errors);
 }
 
 /** Runs an API call and rethrows failures as ServiceError. */

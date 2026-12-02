@@ -44,6 +44,15 @@ export const tokenStore = {
       /* storage blocked: the session simply will not persist */
     }
   },
+  /** Swaps in a newer token (after a password change) in the same storage that holds the current one. */
+  refresh(token: string) {
+    try {
+      const persistent = window.localStorage.getItem(TOKEN_KEY) !== null;
+      (persistent ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
+    } catch {
+      /* storage blocked: the session simply will not persist */
+    }
+  },
   clear() {
     try {
       window.localStorage.removeItem(TOKEN_KEY);

@@ -1,5 +1,5 @@
 import { nowWall, rentalDays } from "@/lib/date";
-import { tokenStore } from "@/lib/api-client";
+import { ApiError, tokenStore } from "@/lib/api-client";
 import type { Car as ApiCar, PartnerProfile, Reservation as ApiReservation, User } from "@/types/api";
 import type {
   Admin,
@@ -15,12 +15,13 @@ import type {
   AdminPartner,
   AdminPartnerDetail,
   AdminPartnerRow,
+  AdminProfile,
   AdminReservation,
   AdminReservationDetail,
   AdminReservationView,
   CarApprovalStatus,
 } from "@/types/admin";
-import { adminService } from "../api/admin.service";
+import { adminService, type AdminAccount } from "../api/admin.service";
 import { authService } from "../api/auth.service";
 import { fetchAll } from "../api/paginate";
 import { guard, isServiceError, ServiceError, toLoginError, toServiceError, unavailable } from "../errors";
@@ -444,12 +445,31 @@ export const apiAdminReservations: AdminReservationRepository = {
 
 // ----------------------------------------------------------------- settings
 
-/** The backend has no platform-settings endpoint yet, so the screen reports that instead of showing made-up defaults. */
+const toProfile = (a: AdminAccount): AdminProfile => ({ id: idOf(a.id), name: a.name, email: a.email, phone: orEmpty(a.phone) });
+
+/**
+ * Validation problems (422) keep every message (ServiceError.details). A 503 keeps the server's own sentence, because for
+ * settings it means "the database has not been migrated yet" and the admin needs to read that.
+ */
+async function settingsGuard<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 503) throw new ServiceError("network", e.message);
+    throw toServiceError(e, "invalid_input");
+  }
+}
+
 export const apiAdminSettings: AdminSettingsRepository = {
-  async getSettings() {
-    return unavailable("Platform settings");
+  getSettings: () => settingsGuard(() => adminService.getSettings()),
+  updateSettings: (patch) => settingsGuard(() => adminService.updateSettings(patch)),
+  uploadLogo: (file, onProgress) => settingsGuard(() => adminService.uploadLogo(file, onProgress)),
+  removeLogo: () => settingsGuard(() => adminService.removeLogo()),
+  async getProfile() {
+    return toProfile(await settingsGuard(() => adminService.getProfile()));
   },
-  async updateSettings() {
-    return unavailable("Saving platform settings");
+  async updateProfile(changes) {
+    return toProfile(await settingsGuard(() => adminService.updateProfile(changes)));
   },
+  changePassword: (input) => settingsGuard(() => adminService.changePassword(input)),
 };

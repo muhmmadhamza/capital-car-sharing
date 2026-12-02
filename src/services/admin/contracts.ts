@@ -14,7 +14,11 @@ import type {
   AdminPartnerRow,
   AdminReservationDetail,
   AdminReservationView,
-  AdminSettings,
+  AdminPasswordChange,
+  AdminProfile,
+  AdminProfileUpdate,
+  AdminSettingsPatch,
+  AdminSettingsState,
   CarApprovalStatus,
   CustomerStatus,
   PartnerStatus,
@@ -34,13 +38,14 @@ import type {
  *   GET  /admin/customers, /admin/partners, /admin/cars, /admin/reservations   (paged, all pages are read)
  *   PATCH /admin/cars/:id/approve | reject | suspend
  *   PATCH /admin/partners/:id/activate | suspend
+ *   GET | PATCH /admin/settings, POST | DELETE /admin/settings/logo
+ *   GET | PATCH /admin/settings/profile, PUT /admin/settings/password
  * Detail pages, counts and the dashboard are built from those lists.
  *
  * Not offered by the backend yet. These report "unavailable" and change nothing:
  *   - editing or deleting a customer, changing a customer's status
  *   - editing or deleting a car
  *   - moving a partner back to "pending"
- *   - platform settings (read and save)
  */
 export interface AdminAuthRepository {
   loginAdmin(input: AdminLoginInput): Promise<Admin>;
@@ -96,7 +101,19 @@ export interface AdminReservationRepository {
   setReservationStatus(id: string, status: ReservationStatus, reason?: string): Promise<AdminReservationDetail>;
 }
 
+/**
+ * Platform settings and the admin's own account. Values come from and are saved to the API (PostgreSQL), never kept
+ * in the browser. A save answers with the full, fresh state. Rejected input throws a ServiceError whose `details`
+ * lists every message the API gave.
+ */
 export interface AdminSettingsRepository {
-  getSettings(): Promise<AdminSettings>;
-  updateSettings(input: AdminSettings): Promise<AdminSettings>;
+  getSettings(): Promise<AdminSettingsState>;
+  /** Partial update: only the sections and fields in `patch` change. */
+  updateSettings(patch: AdminSettingsPatch): Promise<AdminSettingsState>;
+  uploadLogo(file: File, onProgress?: (percent: number) => void): Promise<AdminSettingsState>;
+  removeLogo(): Promise<AdminSettingsState>;
+  getProfile(): Promise<AdminProfile>;
+  updateProfile(changes: AdminProfileUpdate): Promise<AdminProfile>;
+  /** Also stores the fresh session token; the admin's other sessions end. Resolves with the API's confirmation. */
+  changePassword(input: AdminPasswordChange): Promise<string>;
 }

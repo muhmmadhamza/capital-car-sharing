@@ -15,6 +15,8 @@ interface AdminAuthState {
   signedOutByUser: boolean;
   login: (input: AdminLoginInput) => Promise<Admin>;
   logout: () => Promise<void>;
+  /** Shows a changed name (after Settings > Security) without signing in again. */
+  updateAdmin: (changes: Partial<Pick<Admin, "name">>) => void;
   /** Forget that the admin just logged out (the guard calls this when it unmounts). */
   clearSignedOut: () => void;
 }
@@ -76,9 +78,11 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   const clearSignedOut = useCallback(() => setSignedOutByUser(false), []);
 
+  const updateAdmin = useCallback((changes: Partial<Pick<Admin, "name">>) => setAdmin((a) => (a ? { ...a, ...changes } : a)), []);
+
   const value = useMemo<AdminAuthState>(
-    () => ({ status, admin, signedOutByUser, login, logout, clearSignedOut }),
-    [status, admin, signedOutByUser, login, logout, clearSignedOut],
+    () => ({ status, admin, signedOutByUser, login, logout, updateAdmin, clearSignedOut }),
+    [status, admin, signedOutByUser, login, logout, updateAdmin, clearSignedOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

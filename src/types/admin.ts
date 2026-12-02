@@ -206,17 +206,117 @@ export interface AdminPartnerDetail extends AdminPartnerRow {
 
 // --------------------------------------------------------------------- settings
 
-/** Platform-wide settings. Matches the future `platform_settings` table (one row). */
-export interface AdminSettings {
+/**
+ * Platform settings as the API returns them (GET /admin/settings). The sections match the single-row
+ * `platform_settings` table. Optional text is `null` when it has not been set.
+ */
+export interface AdminGeneralSettings {
   platformName: string;
-  contactEmail: string;
-  contactPhone: string;
+  websiteUrl: string | null;
+  description: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  contactHours: string | null;
+  address: string | null;
+  /** Read-only here: changed only through the logo upload and remove calls. */
+  logoUrl: string | null;
+}
+
+export interface AdminBookingSettings {
+  /** Shortest booking, in hours. */
+  minBookingHours: number;
+  /** Longest booking, in days. */
+  maxBookingDays: number;
+  /** How far ahead a pickup may be, in days. */
+  maxAdvanceDays: number;
+  /** Fewest hours between now and pickup for an advance reservation. */
+  advanceMinHours: number;
+  /** A confirmed booking can be cancelled by the customer until this many hours before pickup. */
+  cancelMinHours: number;
+}
+
+export interface AdminPricingSettings {
   /** ISO 4217 code. */
   currency: string;
-  /** Suggested daily price when a partner lists a new car. */
-  defaultDailyRate: number;
-  minRentalDays: number;
-  maxRentalDays: number;
+  /** Suggested daily price. `null` means no suggestion. */
+  defaultDailyRate: number | null;
+  serviceFeePercent: number;
+  taxPercent: number;
+  platformCommissionPercent: number;
+}
+
+export interface AdminNotificationSettings {
+  emailEnabled: boolean;
+  customerBookingEmails: boolean;
+  partnerBookingEmails: boolean;
+  customerVerificationEmails: boolean;
+}
+
+export interface AdminSettings {
+  general: AdminGeneralSettings;
+  booking: AdminBookingSettings;
+  pricing: AdminPricingSettings;
+  notifications: AdminNotificationSettings;
+}
+
+export interface NumberLimit {
+  min: number;
+  max: number;
+}
+
+/** Bounds the API enforces. The form reads them from the API so the two never disagree. */
+export interface AdminSettingsLimits {
+  minBookingHours: NumberLimit;
+  maxBookingDays: NumberLimit;
+  maxAdvanceDays: NumberLimit;
+  advanceMinHours: NumberLimit;
+  cancelMinHours: NumberLimit;
+  percent: NumberLimit;
+  dailyRate: NumberLimit;
+}
+
+export interface AdminSettingsMeta {
+  /** ISO 8601 timestamp of the last save. */
+  updatedAt: string | null;
+  updatedBy: { id: number; name: string | null } | null;
+  /** False when the server has no outgoing email set up (SMTP_*), so no email can be sent. */
+  emailProviderConfigured: boolean;
+  limits: AdminSettingsLimits;
+}
+
+/** Everything a settings call returns: the values, facts about them, and things the admin should know. */
+export interface AdminSettingsState {
+  settings: AdminSettings;
+  meta: AdminSettingsMeta;
+  warnings: string[];
+}
+
+/** A partial update. Only the sections and fields present are changed. `logoUrl` is not part of it. */
+export interface AdminSettingsPatch {
+  general?: Partial<Omit<AdminGeneralSettings, "logoUrl">>;
+  booking?: Partial<AdminBookingSettings>;
+  pricing?: Partial<AdminPricingSettings>;
+  notifications?: Partial<AdminNotificationSettings>;
+}
+
+/** The signed-in admin's own account (Settings > Security). */
+export interface AdminProfile {
+  id: string;
+  name: string;
+  email: string;
+  /** Empty when none is set. */
+  phone: string;
+}
+
+export interface AdminProfileUpdate {
+  name?: string;
+  phone?: string;
+}
+
+export interface AdminPasswordChange {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 // -------------------------------------------------------------------- dashboard

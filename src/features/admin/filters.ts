@@ -1,8 +1,7 @@
 import { dateOf } from "@/lib/date";
-import type { AdminCarListStatus, AdminCarView, AdminCustomerRow, AdminPartnerRow, AdminReservationView, CustomerStatus, PartnerStatus } from "@/types/admin";
+import type { AdminCarView, AdminCustomerRow, AdminPartnerRow, AdminReservationView, CustomerStatus, PartnerStatus, CarApprovalStatus } from "@/types/admin";
 import type { BookingType } from "@/types/booking";
 import type { ReservationStatus } from "@/types/reservation";
-import { carListStatus } from "./status";
 
 const norm = (v: string) => v.trim().toLowerCase();
 
@@ -34,7 +33,8 @@ export interface CarFilters {
   bodyType: string;
   /** "all" or a partner id. */
   partnerId: string;
-  status: AdminCarListStatus | "all";
+  /** Approval status. */
+  status: CarApprovalStatus | "all";
   /** "all" or a location id. */
   locationId: string;
 }
@@ -50,7 +50,7 @@ export function filterCars(rows: AdminCarView[], f: CarFilters): AdminCarView[] 
       (f.bodyType === "all" || c.bodyType === f.bodyType) &&
       (f.partnerId === "all" || c.partnerId === f.partnerId) &&
       (f.locationId === "all" || c.locationId === f.locationId) &&
-      (f.status === "all" || carListStatus(c) === f.status) &&
+      (f.status === "all" || c.approvalStatus === f.status) &&
       matches(f.query, [c.make, c.model, `${c.make} ${c.model}`, String(c.year), c.partnerName, c.locationName, c.id]),
   );
 }

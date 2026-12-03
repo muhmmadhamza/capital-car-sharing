@@ -13,6 +13,7 @@ export function ConfirmDialog({
   cancelLabel = "Keep it",
   busy,
   error,
+  tone = "danger",
   onConfirm,
   onCancel,
 }: {
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   busy?: boolean;
   error?: string;
+  /** "navy" is for decisions that are not destructive, such as an approval. */
+  tone?: "danger" | "navy";
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -48,7 +51,7 @@ export function ConfirmDialog({
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center">
       <div className="absolute inset-0 bg-navy-950/60" onClick={busy ? undefined : onCancel} aria-hidden="true" />
       <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-card">
-        <span aria-hidden="true" className="mb-4 block h-1 w-12 rounded-full bg-[#B3261E]" />
+        <span aria-hidden="true" className={`mb-4 block h-1 w-12 rounded-full ${tone === "navy" ? "bg-gold-500" : "bg-[#B3261E]"}`} />
         <h2 id="confirm-title" className="text-lg font-semibold text-navy-900">
           {title}
         </h2>
@@ -72,7 +75,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="inline-flex h-11 items-center justify-center rounded-lg bg-[#B3261E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#8E1D17] disabled:opacity-60"
+            className={`inline-flex h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60 ${tone === "navy" ? "bg-navy-900 hover:bg-navy-950" : "bg-[#B3261E] hover:bg-[#8E1D17]"}`}
           >
             {busy ? "Working…" : confirmLabel}
           </button>

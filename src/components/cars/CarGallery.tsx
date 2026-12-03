@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/Icons";
 import { CarImageView } from "./CarImageView";
 
-export function CarGallery({ car }: { car: Car }) {
+export function CarGallery({ car }: { car: Pick<Car, "make" | "model" | "bodyType" | "paint" | "images"> }) {
   const [index, setIndex] = useState(0);
   const images = car.images.length ? car.images : [{ alt: `${car.make} ${car.model}`, label: "Exterior" }];
   const current = images[index];

@@ -58,6 +58,7 @@ export function PartnersView() {
   const filtering = query.trim() !== "" || status !== "all";
 
   const actions = usePartnerActions({
+    onChanged: reload,
     apply: (id, patch) =>
       setPatches((prev) => {
         const next = { ...prev };

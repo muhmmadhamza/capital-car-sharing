@@ -81,7 +81,7 @@ export function PartnerDetailsView({ id }: { id: string }) {
   useScrollToHash(Boolean(data));
 
   const partner: AdminPartnerDetail | undefined = useMemo(() => (data ? { ...data, ...patch } : undefined), [data, patch]);
-  const actions = usePartnerActions({ apply: (_id, next) => setPatch((prev) => (next ? { ...prev, ...next } : undefined)) });
+  const actions = usePartnerActions({ onChanged: reload, apply: (_id, next) => setPatch((prev) => (next ? { ...prev, ...next } : undefined)) });
 
   const back = <BackLink href="/admin/partners">All partners</BackLink>;
 

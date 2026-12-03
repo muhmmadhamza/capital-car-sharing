@@ -72,8 +72,8 @@ export interface AdminDashboardRepository {
 }
 
 /**
- * Approval workflow. Every call returns the updated car and refuses a move the workflow
- * does not allow (409 conflict), so the rules live on the server.
+ * Approval workflow. Every call returns the updated car. The screens only offer the moves
+ * below; the API itself does not currently refuse other moves.
  *
  *   pending   --approve--> approved        pending   --reject--> rejected
  *   rejected  --approve--> approved        approved  --suspend-> suspended

@@ -333,7 +333,18 @@ export const apiAdminCars: AdminCarRepository = {
       const partner: AdminPartner = profile
         ? toPartner(profile)
         : { id: idOf(car.partnerId), name: "", companyName: orEmpty(car.partnerCompanyName), email: "", phone: "", status: "active", createdAt: car.createdAt };
-      return { ...toCarView(car, stats), partner, reservations: reservations.filter((r) => idOf(r.carId) === id).map(toReservationView) };
+      return {
+        ...toCarView(car, stats),
+        images: car.images ?? [],
+        seats: car.seats,
+        doors: car.doors,
+        transmission: car.transmission,
+        fuelType: car.fuelType,
+        description: orEmpty(car.description),
+        features: car.features ?? [],
+        partner,
+        reservations: reservations.filter((r) => idOf(r.carId) === id).map(toReservationView),
+      };
     });
   },
 

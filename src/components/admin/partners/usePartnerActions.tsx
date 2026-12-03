@@ -20,9 +20,10 @@ const DONE: Record<PartnerStatus, (name: string) => string> = {
  * The screen passes `apply`, which shows a change immediately; if the service fails the
  * hook calls it again with `undefined` so the screen can undo the change.
  */
-export function usePartnerActions({ apply }: { apply: (id: string, patch: Partial<AdminPartnerRow> | undefined) => void }) {
+export function usePartnerActions({ apply, onChanged }: { apply: (id: string, patch: Partial<AdminPartnerRow> | undefined) => void; onChanged: () => void }) {
   const notify = useAdminToast();
   const [confirming, setConfirming] = useState<Target>();
+  const [approving, setApproving] = useState<Target>();
 
   async function setStatus(partner: Target, status: PartnerStatus) {
     apply(partner.id, { status });
@@ -33,9 +34,27 @@ export function usePartnerActions({ apply }: { apply: (id: string, patch: Partia
       apply(partner.id, undefined);
       notify(errorMessage(err), "error");
     }
+    onChanged();
   }
 
-  const dialogs: ReactNode = confirming ? (
+  const approveDialog = approving ? (
+    <ConfirmDialog
+      title={`Approve ${approving.companyName}?`}
+      tone="navy"
+      confirmLabel="Approve"
+      cancelLabel="Cancel"
+      onCancel={() => setApproving(undefined)}
+      onConfirm={() => {
+        const target = approving;
+        setApproving(undefined);
+        void setStatus(target, "active");
+      }}
+    >
+      The partner account becomes active.
+    </ConfirmDialog>
+  ) : null;
+
+  const suspendDialog = confirming ? (
     <ConfirmDialog
       title={`Suspend ${confirming.companyName}?`}
       confirmLabel="Suspend"
@@ -51,9 +70,16 @@ export function usePartnerActions({ apply }: { apply: (id: string, patch: Partia
     </ConfirmDialog>
   ) : null;
 
+  const dialogs: ReactNode = (
+    <>
+      {approveDialog}
+      {suspendDialog}
+    </>
+  );
+
   return {
     /** Pending -> active. */
-    approve: (p: Target) => void setStatus(p, "active"),
+    approve: (p: Target) => setApproving(p),
     /** Suspended -> active. */
     activate: (p: Target) => void setStatus(p, "active"),
     requestSuspend: (p: Target) => setConfirming(p),

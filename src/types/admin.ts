@@ -169,6 +169,14 @@ export interface AdminCarView extends AdminCar {
 
 /** One car with its owner and booking history, for /admin/cars/:id. */
 export interface AdminCarDetail extends AdminCarView {
+  /** Every photo the partner uploaded, in display order. */
+  images: string[];
+  seats: number;
+  doors: number;
+  transmission: string;
+  fuelType: string;
+  description: string;
+  features: string[];
   partner: AdminPartner;
   reservations: AdminReservationView[];
 }

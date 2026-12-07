@@ -190,3 +190,36 @@ export interface AdminDashboard {
   recentReservations: Array<Record<string, any>>;
   pendingCars: Array<Record<string, any>>;
 }
+
+// ---------------------------------------------------------------- admin: customers
+
+export interface AdminCustomerListItem extends Omit<User, 'role' | 'partner'> {
+  verificationId: number | null;
+  verificationStatus: 'not_submitted' | 'pending_review' | 'approved' | 'rejected' | 'resubmission_required';
+  reservationsCount: number;
+}
+
+export interface AdminCustomerProfile extends Omit<User, 'role' | 'partner'> {
+  suspension: { reason: string | null; suspendedAt: string | null; suspendedBy: { id: number; name: string } | null } | null;
+  lastReactivatedAt: string | null;
+  verification: {
+    status: AdminCustomerListItem['verificationStatus'];
+    verificationId: number | null;
+    submittedAt: string | null;
+    reviewedAt: string | null;
+    reviewedBy: string | null;
+    reason: string | null;
+    documentsPurged: boolean;
+  };
+  bookings: { total: number; open: number; pending: number; confirmed: number; completed: number; cancelled: number; rejected: number };
+  allowedActions: ('suspend' | 'activate' | 'reactivate')[];
+  history: {
+    id: number;
+    action: 'suspended' | 'activated' | 'reactivated';
+    fromStatus: User['status'];
+    toStatus: User['status'];
+    reason: string | null;
+    createdAt: string;
+    admin: { id: number; name: string } | null;
+  }[];
+}

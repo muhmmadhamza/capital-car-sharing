@@ -1,6 +1,7 @@
 import type { BookingType, WallClock } from "./booking";
 import type { CarBodyType } from "./car";
 import type { ReservationStatus, StatusHistoryEntry } from "./reservation";
+import type { VerificationStatus } from "./verification";
 
 /**
  * Types for the ADMIN module. Customers, partners, cars and reservations are
@@ -32,7 +33,7 @@ export interface AdminLoginInput {
 
 // -------------------------------------------------------------------- customers
 
-export type CustomerStatus = "active" | "inactive";
+export type CustomerStatus = "active" | "suspended";
 
 export interface AdminCustomer {
   id: string;
@@ -44,11 +45,42 @@ export interface AdminCustomer {
   createdAt: string;
 }
 
-/** Fields an admin may change on a customer (status has its own call). */
-export interface AdminCustomerUpdate {
-  name: string;
-  email: string;
-  phone: string;
+/** The three status calls. "activate" and "reactivate" both lift a suspension; history records which was chosen. */
+export type CustomerAction = "suspend" | "activate" | "reactivate";
+
+export interface AdminCustomerQuery {
+  page: number;
+  limit: number;
+  /** Name, email or phone. */
+  search?: string;
+  status?: CustomerStatus | "all";
+  verificationStatus?: VerificationStatus | "all";
+}
+
+export interface AdminCustomerBookingQuery {
+  page: number;
+  limit: number;
+  status?: ReservationStatus | "all";
+}
+
+/** Summary only. Documents and personal details stay on the verification review page. */
+export interface AdminCustomerVerification {
+  status: VerificationStatus;
+  verificationId: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  /** The message the customer was shown. */
+  reason: string | null;
+  documentsPurged: boolean;
+}
+
+export interface AdminCustomerStatusChange {
+  id: string;
+  action: "suspended" | "activated" | "reactivated";
+  reason: string | null;
+  createdAt: string;
+  adminName: string | null;
 }
 
 // --------------------------------------------------------------------- partners
@@ -196,10 +228,36 @@ export interface AdminReservationDetail extends AdminReservationView {
 
 export interface AdminCustomerRow extends AdminCustomer {
   reservationCount: number;
+  verificationStatus: VerificationStatus;
 }
 
-export interface AdminCustomerDetail extends AdminCustomerRow {
-  reservations: AdminReservationView[];
+/** One page of the customer list. */
+export interface AdminCustomerPage {
+  rows: AdminCustomerRow[];
+  /** Totals for the whole customer base, whatever the filters. */
+  counts: Record<CustomerStatus, number>;
+  page: number;
+  totalPages: number;
+  total: number;
+}
+
+export interface AdminCustomerDetail extends AdminCustomer {
+  updatedAt: string;
+  /** Null while the account is active. Its fields are null for suspensions made before history was recorded. */
+  suspension: { reason: string | null; suspendedAt: string | null; suspendedBy: string | null } | null;
+  verification: AdminCustomerVerification;
+  /** `open` = bookings still holding a car (pending or confirmed). */
+  bookings: Record<ReservationStatus, number> & { total: number; open: number };
+  allowedActions: CustomerAction[];
+  /** Newest first. */
+  history: AdminCustomerStatusChange[];
+}
+
+export interface AdminCustomerBookingPage {
+  rows: AdminReservationView[];
+  page: number;
+  totalPages: number;
+  total: number;
 }
 
 export interface AdminPartnerRow extends AdminPartner {

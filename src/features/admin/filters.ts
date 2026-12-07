@@ -1,5 +1,5 @@
 import { dateOf } from "@/lib/date";
-import type { AdminCarView, AdminCustomerRow, AdminPartnerRow, AdminReservationView, CustomerStatus, PartnerStatus, CarApprovalStatus } from "@/types/admin";
+import type { AdminCarView, AdminPartnerRow, AdminReservationView, PartnerStatus, CarApprovalStatus } from "@/types/admin";
 import type { BookingType } from "@/types/booking";
 import type { ReservationStatus } from "@/types/reservation";
 
@@ -13,10 +13,6 @@ function matches(query: string, fields: string[]): boolean {
   if (!q) return true;
   const qDigits = digits(q);
   return fields.some((f) => norm(f).includes(q) || (qDigits.length >= 3 && digits(f).includes(qDigits)));
-}
-
-export function filterCustomers(rows: AdminCustomerRow[], query: string, status: CustomerStatus | "all"): AdminCustomerRow[] {
-  return rows.filter((c) => (status === "all" || c.status === status) && matches(query, [c.name, c.email, c.phone]));
 }
 
 export function filterPartners(rows: AdminPartnerRow[], query: string, status: PartnerStatus | "all"): AdminPartnerRow[] {

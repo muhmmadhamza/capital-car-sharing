@@ -1,6 +1,6 @@
 import { nowWall, rentalDays } from "@/lib/date";
 import { ApiError, tokenStore } from "@/lib/api-client";
-import type { Car as ApiCar, PartnerProfile, Reservation as ApiReservation, User } from "@/types/api";
+import type { AdminCustomerProfile, Car as ApiCar, PartnerProfile, Reservation as ApiReservation, User } from "@/types/api";
 import type {
   Admin,
   AdminActivity,
@@ -26,7 +26,7 @@ import { authService } from "../api/auth.service";
 import { fetchAll } from "../api/paginate";
 import { guard, isServiceError, ServiceError, toLoginError, toServiceError, unavailable } from "../errors";
 import { bodyTypeFromApi, locationFromText, locationsFromCars } from "../mappers/cars";
-import { idOf, orEmpty, paintFor, toWallClock } from "../mappers/common";
+import { idOf, numericId, orEmpty, paintFor, toWallClock } from "../mappers/common";
 import { mapHistory } from "../mappers/customer";
 import type {
   AdminAuthRepository,
@@ -47,10 +47,10 @@ const loadReservations = () => guard(() => fetchAll((page, limit) => adminServic
 
 // ------------------------------------------------------------------ mapping
 
-const customerStatus = (u: User): AdminCustomer["status"] => (u.status === "suspended" ? "inactive" : "active");
+type ApiCustomer = Pick<User, "id" | "name" | "email" | "phone" | "status" | "createdAt">;
 
-function toCustomer(u: User): AdminCustomer {
-  return { id: idOf(u.id), name: u.name, email: u.email, phone: orEmpty(u.phone), status: customerStatus(u), createdAt: u.createdAt };
+function toCustomer(u: ApiCustomer): AdminCustomer {
+  return { id: idOf(u.id), name: u.name, email: u.email, phone: orEmpty(u.phone), status: u.status, createdAt: u.createdAt };
 }
 
 function toPartner(p: PartnerProfile): AdminPartner {
@@ -112,19 +112,17 @@ function toReservationView(r: ApiReservation): AdminReservationView {
 /** How many reservations each id has, and which cars are out on a rental right now. */
 function reservationStats(reservations: ApiReservation[]) {
   const byCar = new Map<string, number>();
-  const byCustomer = new Map<string, number>();
   const byPartner = new Map<string, number>();
   const rentedNow = new Set<string>();
   const now = nowWall();
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const r of reservations) {
     bump(byCar, idOf(r.carId));
-    bump(byCustomer, idOf(r.customerId));
     bump(byPartner, idOf(r.partnerId));
     // Out on a rental: approved, and between pickup and return right now.
     if (r.status === "confirmed" && toReservation(r).pickupDate <= now && now < toReservation(r).returnDate) rentedNow.add(idOf(r.carId));
   }
-  return { byCar, byCustomer, byPartner, rentedNow };
+  return { byCar, byPartner, rentedNow };
 }
 type Stats = ReturnType<typeof reservationStats>;
 
@@ -138,8 +136,6 @@ function toCarView(c: ApiCar, stats: Stats): AdminCarView {
     reservationCount: stats.byCar.get(car.id) ?? 0,
   };
 }
-
-const toCustomerRow = (u: User, stats: Stats): AdminCustomerRow => ({ ...toCustomer(u), reservationCount: stats.byCustomer.get(idOf(u.id)) ?? 0 });
 
 function toPartnerRow(p: PartnerProfile, cars: ApiCar[], stats: Stats): AdminPartnerRow {
   const id = idOf(p.id);
@@ -196,27 +192,57 @@ const toAdmin = (u: User): Admin => ({ id: idOf(u.id), name: u.name, email: u.em
 
 // ---------------------------------------------------------------- customers
 
+function toCustomerDetail(c: AdminCustomerProfile): AdminCustomerDetail {
+  return {
+    ...toCustomer(c),
+    updatedAt: c.updatedAt,
+    suspension: c.suspension
+      ? { reason: c.suspension.reason, suspendedAt: c.suspension.suspendedAt, suspendedBy: c.suspension.suspendedBy?.name ?? null }
+      : null,
+    verification: { ...c.verification, verificationId: c.verification.verificationId === null ? null : idOf(c.verification.verificationId) },
+    bookings: c.bookings,
+    allowedActions: c.allowedActions,
+    history: c.history.map((h) => ({ id: idOf(h.id), action: h.action, reason: h.reason, createdAt: h.createdAt, adminName: h.admin?.name ?? null })),
+  };
+}
+
+function customerId(id: string): number {
+  const n = numericId(id);
+  if (n === null || n === 0) throw new ServiceError("not_found", "We could not find that customer.");
+  return n;
+}
+
 export const apiAdminCustomers: AdminCustomerRepository = {
-  async getCustomers() {
-    const [customers, reservations] = await Promise.all([loadCustomers(), loadReservations()]);
-    const stats = reservationStats(reservations);
-    return customers.map((u) => toCustomerRow(u, stats));
+  async getCustomers({ page, limit, search, status, verificationStatus }) {
+    const { customers, counts, meta } = await guard(() => adminService.getCustomers({ page, limit, search, status, verificationStatus }));
+    return {
+      rows: customers.map((c): AdminCustomerRow => ({ ...toCustomer(c), reservationCount: c.reservationsCount, verificationStatus: c.verificationStatus })),
+      counts,
+      page: meta?.page ?? page,
+      totalPages: meta?.totalPages ?? 1,
+      total: meta?.total ?? customers.length,
+    };
   },
 
   async getCustomerById(id) {
-    const [customers, reservations] = await Promise.all([loadCustomers(), loadReservations()]);
-    const user = customers.find((u) => idOf(u.id) === id);
-    if (!user) return null;
-    const stats = reservationStats(reservations);
-    return { ...toCustomerRow(user, stats), reservations: reservations.filter((r) => idOf(r.customerId) === id).map(toReservationView) };
+    return notFoundToNull(async () => {
+      const numeric = customerId(id);
+      return toCustomerDetail(await guard(() => adminService.getCustomer(numeric)));
+    });
   },
 
-  async updateCustomer() {
-    return unavailable("Editing a customer");
+  async getCustomerBookings(id, { page, limit, status }) {
+    const numeric = customerId(id);
+    const { reservations, meta } = await guard(() =>
+      adminService.getCustomerReservations(numeric, { page, limit, status: status === "all" ? undefined : status }),
+    );
+    return { rows: reservations.map(toReservationView), page: meta?.page ?? page, totalPages: meta?.totalPages ?? 1, total: meta?.total ?? reservations.length };
   },
 
-  async updateCustomerStatus() {
-    return unavailable("Changing a customer's status");
+  async changeCustomerStatus(id, action, reason) {
+    const numeric = customerId(id);
+    // The server checks the admin role, the current status and the reason; its 409/422 messages are shown as they are.
+    return toCustomerDetail(await guard(() => adminService.changeCustomerStatus(numeric, action, reason)));
   },
 };
 
@@ -269,7 +295,7 @@ export const apiAdminDashboard: AdminDashboardRepository = {
     const carViews = cars.map((c) => toCarView(c, stats));
 
     const activity: AdminActivity[] = [
-      ...customers.map((u): AdminActivity => ({ id: `customer-${u.id}`, type: "customer_registered", name: u.name, detail: u.email, occurredAt: u.createdAt, status: customerStatus(u), href: `/admin/customers/${u.id}` })),
+      ...customers.map((u): AdminActivity => ({ id: `customer-${u.id}`, type: "customer_registered", name: u.name, detail: u.email, occurredAt: u.createdAt, status: u.status, href: `/admin/customers/${u.id}` })),
       ...partners.map((p): AdminActivity => ({ id: `partner-${p.id}`, type: "partner_registered", name: orEmpty(p.companyName) || orEmpty(p.name), detail: orEmpty(p.email), occurredAt: p.createdAt, status: p.status, href: `/admin/partners/${p.id}` })),
       ...cars.map((c): AdminActivity => ({ id: `car-${c.id}`, type: "car_added", name: `${c.make} ${c.model}`, detail: orEmpty(c.partnerCompanyName), occurredAt: c.createdAt, status: c.approvalStatus, href: `/admin/cars/${c.id}` })),
       ...reservations.map((r): AdminActivity => ({ id: `reservation-${r.id}`, type: "reservation_created", name: carNameOf(r) || `Reservation ${r.id}`, detail: orEmpty(r.customerName), occurredAt: r.createdAt, status: r.status, href: `/admin/reservations/${r.id}` })),

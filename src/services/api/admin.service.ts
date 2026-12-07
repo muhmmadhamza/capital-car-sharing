@@ -1,6 +1,6 @@
 import { api, tokenStore, type ApiMeta } from '@/lib/api-client';
 import type { AdminPasswordChange, AdminSettingsPatch, AdminSettingsState } from '@/types/admin';
-import type { AdminDashboard, Car, PartnerProfile, Reservation, ReservationStatus, User } from '@/types/api';
+import type { AdminCustomerListItem, AdminCustomerProfile, AdminDashboard, Car, PartnerProfile, Reservation, ReservationStatus } from '@/types/api';
 
 type Page = { page?: number; limit?: number; status?: string };
 
@@ -10,9 +10,25 @@ export const adminService = {
     return data;
   },
 
-  async getCustomers(p: Page & { search?: string } = {}): Promise<{ customers: User[]; meta?: ApiMeta }> {
-    const { data, meta } = await api.get<{ customers: User[] }>('/admin/customers', p);
-    return { customers: data.customers, meta };
+  async getCustomers(
+    p: Page & { search?: string; verificationStatus?: string } = {},
+  ): Promise<{ customers: AdminCustomerListItem[]; counts: { active: number; suspended: number }; meta?: ApiMeta }> {
+    const { data, meta } = await api.get<{ customers: AdminCustomerListItem[]; counts: { active: number; suspended: number } }>('/admin/customers', p);
+    return { customers: data.customers, counts: data.counts, meta };
+  },
+
+  async getCustomer(id: number): Promise<AdminCustomerProfile> {
+    return (await api.get<{ customer: AdminCustomerProfile }>(`/admin/customers/${id}`)).data.customer;
+  },
+
+  async getCustomerReservations(id: number, p: Page = {}): Promise<{ reservations: Reservation[]; meta?: ApiMeta }> {
+    const { data, meta } = await api.get<{ reservations: Reservation[] }>(`/admin/customers/${id}/reservations`, p);
+    return { reservations: data.reservations, meta };
+  },
+
+  /** A reason is required to suspend and optional otherwise. Answers with the updated profile; 409 if already in that state. */
+  async changeCustomerStatus(id: number, action: 'suspend' | 'activate' | 'reactivate', reason?: string): Promise<AdminCustomerProfile> {
+    return (await api.patch<{ customer: AdminCustomerProfile }>(`/admin/customers/${id}/${action}`, reason ? { reason } : {})).data.customer;
   },
 
   async getPartners(p: Page = {}): Promise<{ partners: PartnerProfile[]; meta?: ApiMeta }> {

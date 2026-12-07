@@ -1,75 +1,161 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { updateCustomerStatus } from "@/services/admin/customer.service";
-import { errorMessage } from "@/services/errors";
-import type { AdminCustomerRow, CustomerStatus } from "@/types/admin";
-import { useAdminToast } from "../ui";
-import { EditCustomerModal } from "./EditCustomerModal";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/FormField";
+import { changeCustomerStatus } from "@/services/admin/customer.service";
+import { errorMessage, isServiceError } from "@/services/errors";
+import type { AdminCustomer, AdminCustomerDetail, CustomerAction } from "@/types/admin";
+import { Modal, useAdminToast } from "../ui";
 
-type Target = Pick<AdminCustomerRow, "id" | "name" | "email" | "phone" | "status">;
+type Target = Pick<AdminCustomer, "id" | "name">;
 
-/**
- * Activate / deactivate / edit flow shared by the customers list and the customer page.
- * The screen passes `apply`, which shows a change immediately; this hook calls the service
- * and, if it fails, passes the old status back so the screen can undo it.
- */
-export function useCustomerActions({
-  apply,
-  applyRow,
+/** Same limits the API enforces. */
+const REASON_MIN = 3;
+const REASON_MAX = 500;
+
+const COPY: Record<CustomerAction, { title: (name: string) => string; text: string; confirm: string; done: (name: string) => string }> = {
+  suspend: {
+    title: (n) => `Suspend ${n}?`,
+    text: "They are signed out at their next request and cannot log in until the suspension is lifted. Existing bookings are not cancelled.",
+    confirm: "Suspend customer",
+    done: (n) => `${n} has been suspended.`,
+  },
+  activate: {
+    title: (n) => `Activate ${n}?`,
+    text: "This lifts the suspension, so they can log in again. It is recorded as “Activated”.",
+    confirm: "Activate customer",
+    done: (n) => `${n} has been activated.`,
+  },
+  reactivate: {
+    title: (n) => `Reactivate ${n}?`,
+    text: "This lifts the suspension, so they can log in again. It is recorded as “Reactivated”.",
+    confirm: "Reactivate customer",
+    done: (n) => `${n} has been reactivated.`,
+  },
+};
+
+/** Confirmation for a status change. The reason is required to suspend and optional otherwise. */
+function StatusDialog({
+  target,
+  action,
+  onClose,
+  onDone,
+  onStale,
 }: {
-  apply: (id: string, patch: Partial<AdminCustomerRow> | undefined) => void;
-  applyRow: (row: AdminCustomerRow) => void;
+  target: Target;
+  action: CustomerAction;
+  onClose: () => void;
+  onDone: (customer: AdminCustomerDetail) => void;
+  /** The account is no longer in the state this screen showed. */
+  onStale: (message: string) => void;
 }) {
-  const notify = useAdminToast();
-  const [confirming, setConfirming] = useState<Target>();
-  const [editing, setEditing] = useState<Target>();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [fieldError, setFieldError] = useState<string>();
+  const required = action === "suspend";
+  const copy = COPY[action];
 
-  async function setStatus(customer: Target, status: CustomerStatus) {
-    apply(customer.id, { status });
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const text = reason.trim();
+    if (required && text.length < REASON_MIN) {
+      setFieldError(text ? `The reason must be at least ${REASON_MIN} characters.` : "Enter a reason for the suspension.");
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
     try {
-      await updateCustomerStatus(customer.id, status);
-      notify(`${customer.name} is now ${status}.`);
+      onDone(await changeCustomerStatus(target.id, action, text || undefined));
     } catch (err) {
-      apply(customer.id, undefined);
-      notify(errorMessage(err), "error");
+      if (isServiceError(err) && (err.code === "conflict" || err.code === "not_found")) {
+        onStale(err.message);
+        return;
+      }
+      setError(errorMessage(err));
+      setBusy(false);
     }
   }
 
-  const activate = (c: Target) => void setStatus(c, "active");
-  const requestDeactivate = (c: Target) => setConfirming(c);
+  const confirmLabel = busy ? "Saving…" : copy.confirm;
 
-  const dialogs: ReactNode = (
-    <>
-      {confirming ? (
-        <ConfirmDialog
-          title={`Deactivate ${confirming.name}?`}
-          confirmLabel="Deactivate"
-          cancelLabel="Cancel"
-          onCancel={() => setConfirming(undefined)}
-          onConfirm={() => {
-            const target = confirming;
-            setConfirming(undefined);
-            void setStatus(target, "inactive");
-          }}
-        >
-          They will not be able to make new reservations until the account is activated again. Existing reservations are not changed.
-        </ConfirmDialog>
-      ) : null}
-      {editing ? (
-        <EditCustomerModal
-          customer={editing}
-          onClose={() => setEditing(undefined)}
-          onSaved={(row) => {
-            applyRow(row);
-            setEditing(undefined);
-            notify("Customer details saved.");
-          }}
-        />
-      ) : null}
-    </>
+  return (
+    <Modal title={copy.title(target.name)} description={copy.text} onClose={onClose} busy={busy}>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {error ? <FormAlert>{error}</FormAlert> : null}
+        <div>
+          <label htmlFor="customer-status-reason" className="mb-1.5 block text-sm font-medium text-navy-900">
+            Reason{required ? "" : " (optional)"}
+          </label>
+          <textarea
+            id="customer-status-reason"
+            value={reason}
+            rows={3}
+            maxLength={REASON_MAX}
+            required={required}
+            aria-invalid={fieldError ? true : undefined}
+            aria-describedby="customer-status-reason-help"
+            onChange={(e) => {
+              setReason(e.target.value);
+              setFieldError(undefined);
+            }}
+            className="w-full rounded-lg border border-navy-900/20 bg-white px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none focus:ring-2 focus:ring-gold-500/60"
+          />
+          <p id="customer-status-reason-help" className={`mt-1.5 text-xs ${fieldError ? "font-medium text-[#8E1D17]" : "text-muted"}`}>
+            {fieldError ?? `Only admins see this. ${required ? `${REASON_MIN} to ` : "Up to "}${REASON_MAX} characters.`}
+          </p>
+        </div>
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+          <Button variant="outline-navy" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          {required ? (
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex h-11 items-center justify-center rounded-lg bg-[#B3261E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#8E1D17] disabled:opacity-60"
+            >
+              {confirmLabel}
+            </button>
+          ) : (
+            <Button type="submit" variant="navy" disabled={busy}>
+              {confirmLabel}
+            </Button>
+          )}
+        </div>
+      </form>
+    </Modal>
   );
+}
 
-  return { activate, requestDeactivate, edit: setEditing, dialogs };
+/**
+ * Suspend / activate / reactivate, shared by the customers list and the customer page.
+ * Nothing changes on screen until the server confirms; then `onChanged` refreshes the data.
+ * It receives the updated profile, or nothing when the screen was out of date and must re-read.
+ */
+export function useCustomerActions({ onChanged }: { onChanged: (customer?: AdminCustomerDetail) => void }) {
+  const notify = useAdminToast();
+  const [pending, setPending] = useState<{ target: Target; action: CustomerAction }>();
+  const close = () => setPending(undefined);
+
+  const dialogs: ReactNode = pending ? (
+    <StatusDialog
+      target={pending.target}
+      action={pending.action}
+      onClose={close}
+      onDone={(customer) => {
+        close();
+        notify(COPY[pending.action].done(pending.target.name));
+        onChanged(customer);
+      }}
+      onStale={(message) => {
+        close();
+        notify(message, "error");
+        onChanged();
+      }}
+    />
+  ) : null;
+
+  return { request: (target: Target, action: CustomerAction) => setPending({ target, action }), dialogs };
 }

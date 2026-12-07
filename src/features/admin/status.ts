@@ -4,7 +4,7 @@ import type { ReservationStatus } from "@/types/reservation";
 /** success = green, gold = needs attention, navy = neutral, danger = red. */
 export type Tone = "success" | "gold" | "navy" | "danger";
 
-export const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = { active: "Active", inactive: "Inactive" };
+export const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = { active: "Active", suspended: "Suspended" };
 export const PARTNER_STATUS_LABELS: Record<PartnerStatus, string> = { active: "Active", pending: "Pending", suspended: "Suspended" };
 export const CAR_STATUS_LABELS: Record<AdminCarStatus, string> = { available: "Available", booked: "Booked", unavailable: "Unavailable" };
 export const APPROVAL_LABELS: Record<CarApprovalStatus, string> = { pending: "Pending approval", approved: "Approved", rejected: "Rejected", suspended: "Suspended" };
@@ -17,7 +17,7 @@ export const CAR_LIST_STATUS_LABELS: Record<AdminCarListStatus, string> = {
 };
 export const RESERVATION_LABELS: Record<ReservationStatus, string> = { pending: "Pending", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", rejected: "Rejected" };
 
-export const customerTone = (s: CustomerStatus): Tone => (s === "active" ? "success" : "navy");
+export const customerTone = (s: CustomerStatus): Tone => (s === "active" ? "success" : "danger");
 export const partnerTone = (s: PartnerStatus): Tone => (s === "active" ? "success" : s === "pending" ? "gold" : "danger");
 export const carTone = (s: AdminCarStatus): Tone => (s === "available" ? "success" : s === "booked" ? "navy" : "danger");
 export const approvalTone = (s: CarApprovalStatus): Tone => (s === "approved" ? "success" : s === "pending" ? "gold" : "danger");

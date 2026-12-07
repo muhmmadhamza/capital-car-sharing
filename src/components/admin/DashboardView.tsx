@@ -121,7 +121,7 @@ export function DashboardView() {
               <ul className="mt-4 space-y-2.5">
                 <AttentionItem label="Partners awaiting approval" count={data.attention.pendingPartners} href="/admin/partners?status=pending" />
                 <AttentionItem label="Cars awaiting approval" count={data.attention.pendingCars} href="/admin/cars?status=pending" />
-                <AttentionItem label="Inactive customers" count={data.attention.inactiveCustomers} href="/admin/customers?status=inactive" />
+                <AttentionItem label="Suspended customers" count={data.attention.inactiveCustomers} href="/admin/customers?status=suspended" />
               </ul>
             </section>
           </div>

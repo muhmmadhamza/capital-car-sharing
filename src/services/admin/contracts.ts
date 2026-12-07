@@ -4,9 +4,11 @@ import type {
   AdminCarDetail,
   AdminCarUpdate,
   AdminCarView,
+  AdminCustomerBookingPage,
+  AdminCustomerBookingQuery,
   AdminCustomerDetail,
-  AdminCustomerRow,
-  AdminCustomerUpdate,
+  AdminCustomerPage,
+  AdminCustomerQuery,
   AdminDashboard,
   AdminLocation,
   AdminLoginInput,
@@ -20,7 +22,7 @@ import type {
   AdminSettingsPatch,
   AdminSettingsState,
   CarApprovalStatus,
-  CustomerStatus,
+  CustomerAction,
   PartnerStatus,
 } from "@/types/admin";
 
@@ -38,12 +40,15 @@ import type {
  *   GET  /admin/customers, /admin/partners, /admin/cars, /admin/reservations   (paged, all pages are read)
  *   PATCH /admin/cars/:id/approve | reject | suspend
  *   PATCH /admin/partners/:id/activate | suspend
+ *   GET  /admin/customers/:id, /admin/customers/:id/reservations
+ *   PATCH /admin/customers/:id/suspend | activate | reactivate
  *   GET | PATCH /admin/settings, POST | DELETE /admin/settings/logo
  *   GET | PATCH /admin/settings/profile, PUT /admin/settings/password
- * Detail pages, counts and the dashboard are built from those lists.
+ * The customer screens search, filter and page on the server. Other detail pages, counts and the
+ * dashboard are built from the full lists.
  *
  * Not offered by the backend yet. These report "unavailable" and change nothing:
- *   - editing or deleting a customer, changing a customer's status
+ *   - editing or deleting a customer
  *   - editing or deleting a car
  *   - moving a partner back to "pending"
  */
@@ -55,10 +60,12 @@ export interface AdminAuthRepository {
 }
 
 export interface AdminCustomerRepository {
-  getCustomers(): Promise<AdminCustomerRow[]>;
+  getCustomers(query: AdminCustomerQuery): Promise<AdminCustomerPage>;
+  /** Null when there is no customer with that id. */
   getCustomerById(id: string): Promise<AdminCustomerDetail | null>;
-  updateCustomer(id: string, input: AdminCustomerUpdate): Promise<AdminCustomerRow>;
-  updateCustomerStatus(id: string, status: CustomerStatus): Promise<AdminCustomerRow>;
+  getCustomerBookings(id: string, query: AdminCustomerBookingQuery): Promise<AdminCustomerBookingPage>;
+  /** Returns the profile as the server stored it. A reason is required to suspend. */
+  changeCustomerStatus(id: string, action: CustomerAction, reason?: string): Promise<AdminCustomerDetail>;
 }
 
 export interface AdminPartnerRepository {

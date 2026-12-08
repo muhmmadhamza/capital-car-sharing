@@ -129,6 +129,52 @@ export interface Reservation {
   partnerEmail?: string | null;
   partnerPhone?: string | null;
   carLocation?: string | null;
+  /** Admin detail only (GET /admin/reservations/:id). */
+  customerVerificationStatus?: 'not_submitted' | 'pending_review' | 'approved' | 'rejected' | 'resubmission_required';
+  partnerStatus?: string | null;
+  carSeats?: number | null;
+  carTransmission?: string | null;
+  carFuelType?: string | null;
+  carStatus?: string | null;
+  carApprovalStatus?: string | null;
+  /** Platform commission recorded at booking time. Admin only; customers and partners never receive it. */
+  commissionPercent?: number | null;
+  commissionAmount?: number | null;
+  /** Display-only payment block. There is no payment gateway yet, so `status` is "not_connected" and `records` is empty. */
+  payment?: ReservationPayment;
+}
+
+export interface ReservationPayment {
+  status: string;
+  method: string | null;
+  currency: string | null;
+  message: string;
+  amounts: {
+    dailyPrice: number | null;
+    rentalDays: number | null;
+    subtotal: number | null;
+    serviceFee: number | null;
+    tax: number | null;
+    total: number | null;
+    commissionPercent: number | null;
+    commissionAmount: number | null;
+  };
+  /** Filled by a future payments module. */
+  records: unknown[];
+}
+
+/** GET /admin/reservations/stats */
+export interface AdminReservationStatsResponse {
+  total: number;
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  rejected: number;
+  advance: number;
+  advancePending: number;
+  upcomingAdvance: number;
+  advanceNext7Days: number;
 }
 
 export interface ReservationHistoryEntry {
@@ -136,6 +182,8 @@ export interface ReservationHistoryEntry {
   fromStatus: ReservationStatus | null;
   toStatus: ReservationStatus;
   changedByRole: 'customer' | 'partner' | 'admin' | 'system';
+  /** Admin detail and history only: the id of the user who made the change. */
+  changedBy?: number | null;
   changedByName?: string | null;
   reason?: string | null;
   createdAt: string;

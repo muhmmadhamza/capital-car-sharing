@@ -214,16 +214,86 @@ export interface AdminCarDetail extends AdminCarView {
 }
 
 /** One reservation with every related record resolved, for /admin/reservations/:id. */
+/** Display-only payment information. No online payments exist yet, so `status` is "not_connected" and `records` is empty. */
+export interface AdminPaymentSummary {
+  status: string;
+  method: string | null;
+  currency: string | null;
+  message: string;
+  amounts: {
+    dailyPrice: number | null;
+    rentalDays: number | null;
+    subtotal: number | null;
+    serviceFee: number | null;
+    tax: number | null;
+    total: number | null;
+    commissionPercent: number | null;
+    commissionAmount: number | null;
+  };
+  records: unknown[];
+}
+
+/** The amounts recorded when the booking was made. Optional parts are missing on bookings that predate the pricing columns. */
+export interface AdminReservationPricing {
+  dailyPrice: number;
+  days: number;
+  subtotal?: number;
+  serviceFee?: number;
+  tax?: number;
+  total: number;
+  commissionPercent?: number;
+  commissionAmount?: number;
+}
+
+/** One reservation with its customer, partner, car, amounts, payment block and history, all from the one detail request. */
 export interface AdminReservationDetail extends AdminReservationView {
-  customer: AdminCustomer;
-  partner: AdminPartner;
-  car: AdminCar;
-  /** Resolved from car.locationId. */
+  customer: Pick<AdminCustomer, "id" | "name" | "email" | "phone"> & { verificationStatus?: VerificationStatus };
+  partner: Pick<AdminPartner, "id" | "name" | "companyName" | "email" | "phone"> & { status?: PartnerStatus };
+  car: Pick<AdminCar, "id" | "make" | "model" | "year" | "bodyType" | "paint" | "imageSrc"> & {
+    seats?: number;
+    transmission?: string;
+    fuelType?: string;
+    /** The car's own status on the platform (e.g. "active"). */
+    status?: string;
+    approvalStatus?: CarApprovalStatus;
+  };
+  /** The car's location, falling back to the pickup location. */
   carLocationName: string;
   /** Billable days, same rule as the customer and partner areas. */
   days: number;
+  pricing: AdminReservationPricing;
+  payment: AdminPaymentSummary;
   /** Every status change, oldest first, with who made it. */
   history: StatusHistoryEntry[];
+}
+
+/** What the admin list asks the server for. */
+export interface AdminReservationQuery {
+  page: number;
+  limit: number;
+  /** Booking id (42 or #42), reference, customer, car, partner or pickup location. */
+  search?: string;
+  status?: ReservationStatus | "all";
+  bookingType?: BookingType | "all";
+}
+
+export interface AdminReservationPage {
+  rows: AdminReservationView[];
+  page: number;
+  totalPages: number;
+  total: number;
+}
+
+/** Counts over every booking, for the summary cards. */
+export interface AdminReservationStats {
+  total: number;
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  rejected: number;
+  advance: number;
+  upcomingAdvance: number;
 }
 
 export interface AdminCustomerRow extends AdminCustomer {

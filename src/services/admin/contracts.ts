@@ -15,7 +15,9 @@ import type {
   AdminPartnerDetail,
   AdminPartnerRow,
   AdminReservationDetail,
-  AdminReservationView,
+  AdminReservationPage,
+  AdminReservationQuery,
+  AdminReservationStats,
   AdminPasswordChange,
   AdminProfile,
   AdminProfileUpdate,
@@ -102,9 +104,13 @@ export interface AdminCarRepository {
 
 /** Admins see every booking and may change its status. The API checks the transition; no payments or refunds here. */
 export interface AdminReservationRepository {
-  getReservations(): Promise<AdminReservationView[]>;
+  /** One page of bookings. Search, status, booking type and paging are done by the server. */
+  listReservations(query: AdminReservationQuery): Promise<AdminReservationPage>;
+  /** Counts over every booking, for the summary cards. */
+  getReservationStats(): Promise<AdminReservationStats>;
+  /** One request: customer, partner, car, amounts, payment block and status history. `null` when the booking does not exist. */
   getReservationById(id: string): Promise<AdminReservationDetail | null>;
-  /** Approve, reject, complete or cancel. Rejecting and cancelling need a reason. Returns the updated booking. */
+  /** Approve, reject, complete or cancel. Rejecting and cancelling need a reason. Returns the updated booking as the server stored it. */
   setReservationStatus(id: string, status: ReservationStatus, reason?: string): Promise<AdminReservationDetail>;
 }
 

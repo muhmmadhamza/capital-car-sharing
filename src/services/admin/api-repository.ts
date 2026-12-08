@@ -20,6 +20,7 @@ import type {
   AdminReservationDetail,
   AdminReservationView,
   CarApprovalStatus,
+  PartnerStatus,
 } from "@/types/admin";
 import { adminService, type AdminAccount } from "../api/admin.service";
 import { authService } from "../api/auth.service";
@@ -413,70 +414,136 @@ export const apiAdminCars: AdminCarRepository = {
 
 // ------------------------------------------------------------- reservations
 
+const PARTNER_STATUSES: readonly PartnerStatus[] = ["active", "pending", "suspended"];
+const CAR_APPROVALS: readonly CarApprovalStatus[] = ["pending", "approved", "rejected", "suspended"];
+const orUndefined = <T,>(v: T | null | undefined): T | undefined => (v === null || v === undefined ? undefined : v);
+
+/**
+ * Everything the detail page needs comes from the one reservation response: the server joins the customer, partner and
+ * car to it, so no other list is downloaded. Fields an older server does not send stay undefined and the page hides them.
+ */
+function toReservationDetail(r: ApiReservation): AdminReservationDetail {
+  const view = toReservationView(r);
+  const days = r.rentalDays ?? rentalDays(view.pickupDate, view.returnDate);
+  const carId = idOf(r.carId);
+  const partnerStatus = PARTNER_STATUSES.find((p) => p === r.partnerStatus);
+  const approval = CAR_APPROVALS.find((a) => a === r.carApprovalStatus);
+  return {
+    ...view,
+    customer: { id: view.customerId, name: orEmpty(r.customerName), email: orEmpty(r.customerEmail), phone: orEmpty(r.customerPhone), verificationStatus: r.customerVerificationStatus },
+    partner: { id: view.partnerId, name: orEmpty(r.partnerName), companyName: orEmpty(r.partnerCompanyName), email: orEmpty(r.partnerEmail), phone: orEmpty(r.partnerPhone), status: partnerStatus },
+    car: {
+      id: carId,
+      make: orEmpty(r.carMake),
+      model: orEmpty(r.carModel),
+      year: r.carYear ?? 0,
+      bodyType: bodyTypeFromApi(orEmpty(r.carType)),
+      paint: paintFor(carId),
+      imageSrc: r.carImage || undefined,
+      seats: orUndefined(r.carSeats),
+      transmission: orUndefined(r.carTransmission),
+      fuelType: orUndefined(r.carFuelType),
+      status: orUndefined(r.carStatus),
+      approvalStatus: approval,
+    },
+    carLocationName: orEmpty(r.carLocation ?? r.pickupLocation),
+    days,
+    pricing: {
+      dailyPrice: r.dailyPrice,
+      days,
+      subtotal: orUndefined(r.subtotalAmount),
+      serviceFee: orUndefined(r.serviceFeeAmount),
+      tax: orUndefined(r.taxAmount),
+      total: r.totalPrice,
+      commissionPercent: orUndefined(r.commissionPercent),
+      commissionAmount: orUndefined(r.commissionAmount),
+    },
+    // Display only: the server says "not_connected" until a payments module exists. If an older server sends no block,
+    // the amounts stored on the booking are shown with the same status.
+    payment: r.payment ?? {
+      status: "not_connected",
+      method: null,
+      currency: null,
+      message: "Online payments are not connected yet. These are the amounts recorded when the booking was made.",
+      amounts: {
+        dailyPrice: r.dailyPrice,
+        rentalDays: days,
+        subtotal: r.subtotalAmount ?? null,
+        serviceFee: r.serviceFeeAmount ?? null,
+        tax: r.taxAmount ?? null,
+        total: r.totalPrice,
+        commissionPercent: r.commissionPercent ?? null,
+        commissionAmount: r.commissionAmount ?? null,
+      },
+      records: [],
+    },
+    history: mapHistory(r.history) ?? [],
+  };
+}
+
 export const apiAdminReservations: AdminReservationRepository = {
-  async getReservations() {
-    return (await loadReservations()).map(toReservationView);
+  async listReservations(query) {
+    const { reservations, meta } = await guard(() =>
+      adminService.getReservations({
+        page: query.page,
+        limit: query.limit,
+        search: query.search?.trim() || undefined,
+        status: query.status && query.status !== "all" ? query.status : undefined,
+        bookingType: query.bookingType && query.bookingType !== "all" ? query.bookingType : undefined,
+      }),
+    );
+    return {
+      rows: reservations.map(toReservationView),
+      page: meta?.page ?? query.page,
+      totalPages: Math.max(1, meta?.totalPages ?? 1),
+      total: meta?.total ?? reservations.length,
+    };
+  },
+
+  async getReservationStats() {
+    const s = await guard(() => adminService.getReservationStats());
+    return {
+      total: s.total,
+      pending: s.pending,
+      confirmed: s.confirmed,
+      completed: s.completed,
+      cancelled: s.cancelled,
+      rejected: s.rejected,
+      advance: s.advance,
+      upcomingAdvance: s.upcomingAdvance,
+    };
   },
 
   async getReservationById(id) {
     const numeric = Number(id);
     if (!Number.isInteger(numeric)) return null;
-    // The detail endpoint carries the status history; customer, partner and car come from the admin lists.
-    let r: ApiReservation;
     try {
-      r = await guard(() => adminService.getReservation(numeric));
+      return toReservationDetail(await guard(() => adminService.getReservation(numeric)));
     } catch (e) {
       if (isServiceError(e) && e.code === "not_found") return null;
       throw e;
     }
-    const [customers, partners, cars] = await Promise.all([loadCustomers(), loadPartners(), loadCars()]);
-
-    const user = customers.find((u) => u.id === r.customerId);
-    const customer: AdminCustomer = user ? toCustomer(user) : { id: idOf(r.customerId), name: orEmpty(r.customerName), email: orEmpty(r.customerEmail), phone: "", status: "active", createdAt: r.createdAt };
-
-    const profile = partners.find((p) => p.id === r.partnerId);
-    const partner: AdminPartner = profile ? toPartner(profile) : { id: idOf(r.partnerId), name: "", companyName: orEmpty(r.partnerCompanyName), email: "", phone: "", status: "active", createdAt: r.createdAt };
-
-    const apiCar = cars.find((c) => c.id === r.carId);
-    // A car missing from the admin catalogue is shown from the reservation's own copy of its details, as not on offer.
-    const car: AdminCar = apiCar
-      ? toCar(apiCar)
-      : {
-          id: idOf(r.carId),
-          partnerId: idOf(r.partnerId),
-          make: orEmpty(r.carMake),
-          model: orEmpty(r.carModel),
-          year: r.carYear ?? 0,
-          bodyType: bodyTypeFromApi(orEmpty(r.carType)),
-          locationId: locationFromText(orEmpty(r.pickupLocation)).id,
-          paint: paintFor(idOf(r.carId)),
-          imageSrc: r.carImage || undefined,
-          dailyPrice: r.dailyPrice,
-          status: "unavailable",
-          approvalStatus: "suspended",
-          createdAt: r.createdAt,
-        };
-
-    const view = toReservationView(r);
-    return {
-      ...view,
-      customer,
-      partner,
-      car,
-      carLocationName: orEmpty(apiCar?.location ?? r.pickupLocation),
-      days: r.rentalDays ?? rentalDays(view.pickupDate, view.returnDate),
-      history: mapHistory(r.history) ?? [],
-    };
   },
 
   async setReservationStatus(id, status, reason) {
     const numeric = Number(id);
     if (!Number.isInteger(numeric)) throw new ServiceError("not_found", "We could not find that reservation.");
-    // The server checks the admin role, the transition and the reason; its 409/422 messages are shown as they are.
-    await guard(() => adminService.setReservationStatus(numeric, status, reason), "conflict");
-    const updated = await this.getReservationById(id);
-    if (!updated) throw new ServiceError("not_found", "We could not find that reservation.");
-    return updated;
+    // Approve, reject and cancel have their own endpoints; completing uses the general status endpoint. The server checks
+    // the admin role, the transition and the reason, and its 409 / 422 messages are shown as they are. The response is the
+    // booking as stored, so no second request is needed.
+    const call = () => {
+      switch (status) {
+        case "confirmed":
+          return adminService.approveReservation(numeric, reason);
+        case "rejected":
+          return adminService.rejectReservation(numeric, reason ?? "");
+        case "cancelled":
+          return adminService.cancelReservation(numeric, reason ?? "");
+        default:
+          return adminService.setReservationStatus(numeric, status, reason);
+      }
+    };
+    return toReservationDetail(await guard(call, "conflict"));
   },
 };
 

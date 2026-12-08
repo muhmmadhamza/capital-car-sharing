@@ -12,6 +12,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Keep it",
   busy,
+  confirmDisabled,
   error,
   tone = "danger",
   onConfirm,
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel?: string;
   busy?: boolean;
+  /** Keeps the confirm button off until the dialog's own input is valid (for example a required reason). */
+  confirmDisabled?: boolean;
   error?: string;
   /** "navy" is for decisions that are not destructive, such as an approval. */
   tone?: "danger" | "navy";
@@ -74,7 +77,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             className={`inline-flex h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60 ${tone === "navy" ? "bg-navy-900 hover:bg-navy-950" : "bg-[#B3261E] hover:bg-[#8E1D17]"}`}
           >
             {busy ? "Working…" : confirmLabel}

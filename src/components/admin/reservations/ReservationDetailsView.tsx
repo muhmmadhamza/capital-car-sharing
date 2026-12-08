@@ -5,19 +5,19 @@ import { CarImageView } from "@/components/cars/CarImageView";
 import { Button } from "@/components/ui/Button";
 import { CarIcon, UserIcon } from "@/components/ui/Icons";
 import { AdvanceBadge } from "@/components/customer/AdvanceBadge";
-import { RESERVATION_LABELS, reservationTone } from "@/features/admin/status";
+import { APPROVAL_LABELS, PARTNER_STATUS_LABELS, RESERVATION_LABELS, approvalTone, partnerTone, paymentStatusLabel, reservationTone } from "@/features/admin/status";
+import { VERIFICATION_LABELS, verificationTone } from "@/features/verification/status";
 import { carLabel, formatIsoDateTime } from "@/features/admin/format";
 import { useAsync } from "@/hooks/useAsync";
 import { formatDateTime } from "@/lib/date";
 import { formatPrice } from "@/lib/utils";
 import { getReservationById, setReservationStatus } from "@/services/admin/reservation.service";
-import { StatusActions } from "@/components/ui/StatusActions";
 import { StatusHistory } from "@/components/ui/StatusHistory";
-import { adminActions } from "@/features/reservations/status";
 import type { ReservationStatus } from "@/types/reservation";
 import { BODY_TYPE_LABELS } from "@/types/car";
 import { BuildingIcon } from "../AdminIcons";
 import { AdminCard } from "../controls";
+import { ReservationActions } from "./ReservationActions";
 import { BackLink, EmptyState, ErrorState, LoadingRows, Meta, PageHeader, StatusPill, panel } from "../ui";
 
 export function ReservationDetailsView({ id }: { id: string }) {
@@ -51,10 +51,14 @@ export function ReservationDetailsView({ id }: { id: string }) {
     );
   }
 
+  // The server's answer is the booking as stored (status, history, reason), so it replaces what is on screen.
   async function act(to: ReservationStatus, reason?: string) {
     setData(await setReservationStatus(r!.id, to, reason));
   }
 
+  const p = r.pricing;
+  const pay = r.payment;
+  const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : formatPrice(n));
   const dayLabel = `${r.days} day${r.days === 1 ? "" : "s"}`;
 
   return (
@@ -82,19 +86,23 @@ export function ReservationDetailsView({ id }: { id: string }) {
         <AdminCard title="Customer" action={<Link href={`/admin/customers/${r.customer.id}`} className="text-sm font-semibold text-navy-900 hover:text-gold-700">View customer</Link>}>
           <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
             <Meta label="Name" value={r.customer.name} />
-            <Meta label="Phone" value={r.customer.phone} />
+            <Meta label="Phone" value={r.customer.phone || "—"} />
             <div className="sm:col-span-2">
-              <Meta label="Email" value={r.customer.email} />
+              <Meta label="Email" value={r.customer.email || "—"} />
             </div>
+            {r.customer.verificationStatus ? (
+              <Meta label="ID verification" value={<StatusPill tone={verificationTone(r.customer.verificationStatus)}>{VERIFICATION_LABELS[r.customer.verificationStatus]}</StatusPill>} />
+            ) : null}
           </dl>
         </AdminCard>
 
         <AdminCard title="Partner" action={<Link href={`/admin/partners/${r.partner.id}`} className="text-sm font-semibold text-navy-900 hover:text-gold-700">View partner</Link>}>
           <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-            <Meta label="Name" value={r.partner.name} />
-            <Meta label="Company" value={r.partner.companyName} />
-            <Meta label="Email / contact" value={r.partner.email} />
-            <Meta label="Phone" value={r.partner.phone} />
+            <Meta label="Name" value={r.partner.name || "—"} />
+            <Meta label="Company" value={r.partner.companyName || "—"} />
+            <Meta label="Email / contact" value={r.partner.email || "—"} />
+            <Meta label="Phone" value={r.partner.phone || "—"} />
+            {r.partner.status ? <Meta label="Account status" value={<StatusPill tone={partnerTone(r.partner.status)}>{PARTNER_STATUS_LABELS[r.partner.status]}</StatusPill>} /> : null}
           </dl>
         </AdminCard>
 
@@ -107,6 +115,11 @@ export function ReservationDetailsView({ id }: { id: string }) {
             <Meta label="Model" value={r.car.model} />
             <Meta label="Year" value={r.car.year} />
             <Meta label="Car type" value={BODY_TYPE_LABELS[r.car.bodyType]} />
+            <Meta label="Location" value={r.carLocationName || "—"} />
+            {r.car.seats !== undefined ? <Meta label="Seats" value={r.car.seats} /> : null}
+            {r.car.transmission ? <Meta label="Transmission" value={r.car.transmission} /> : null}
+            {r.car.fuelType ? <Meta label="Fuel" value={r.car.fuelType} /> : null}
+            {r.car.approvalStatus ? <Meta label="Listing" value={<StatusPill tone={approvalTone(r.car.approvalStatus)}>{APPROVAL_LABELS[r.car.approvalStatus]}</StatusPill>} /> : null}
           </dl>
         </AdminCard>
 
@@ -121,11 +134,31 @@ export function ReservationDetailsView({ id }: { id: string }) {
           </AdminCard>
 
           <AdminCard title="Pricing" description="Rate agreed at booking. Later price changes never alter it.">
-            <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
-              <Meta label="Daily rate" value={formatPrice(r.dailyPrice)} />
-              <Meta label="Billable days" value={r.days} />
-              <Meta label="Total amount" value={<span className="font-display text-xl font-semibold">{formatPrice(r.totalPrice)}</span>} />
+            <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+              <Meta label="Daily rate" value={formatPrice(p.dailyPrice)} />
+              <Meta label="Billable days" value={p.days} />
+              {p.subtotal !== undefined ? <Meta label={`Rental (${p.days} day${p.days === 1 ? "" : "s"})`} value={formatPrice(p.subtotal)} /> : null}
+              {p.serviceFee !== undefined ? <Meta label="Service fee" value={formatPrice(p.serviceFee)} /> : null}
+              {p.tax !== undefined ? <Meta label="Tax" value={formatPrice(p.tax)} /> : null}
+              {p.commissionAmount !== undefined ? (
+                <Meta label={p.commissionPercent !== undefined ? `Platform commission (${p.commissionPercent}%)` : "Platform commission"} value={formatPrice(p.commissionAmount)} />
+              ) : null}
             </dl>
+            <div className="mt-5 flex items-baseline justify-between gap-4 border-t border-navy-900/10 pt-4">
+              <span className="text-sm font-semibold uppercase tracking-wide text-muted">Total amount</span>
+              <span className="font-display text-2xl font-semibold text-navy-900">{formatPrice(p.total)}</span>
+            </div>
+          </AdminCard>
+
+          <AdminCard title="Payment" description="Display only. Online payments, refunds and payouts are not part of this module.">
+            <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+              <Meta label="Payment status" value={<StatusPill tone="navy">{paymentStatusLabel(pay.status)}</StatusPill>} />
+              <Meta label="Method" value={pay.method ?? "—"} />
+              <Meta label="Amount recorded" value={money(pay.amounts.total)} />
+              <Meta label="Currency" value={pay.currency ?? "—"} />
+            </dl>
+            <p className="mt-4 text-sm text-muted">{pay.message}</p>
+            {pay.records.length === 0 ? <p className="mt-2 text-sm text-muted">No payment records yet.</p> : null}
           </AdminCard>
 
           <AdminCard title="Reservation">
@@ -139,8 +172,8 @@ export function ReservationDetailsView({ id }: { id: string }) {
             </dl>
           </AdminCard>
 
-          <AdminCard title="Manage status" description="The server checks every change: invalid steps are refused, and rejecting or cancelling needs a reason the customer can see.">
-            <StatusActions actions={adminActions(r.status)} onAct={act} note="This booking is final and can no longer be changed." />
+          <AdminCard title="Manage status" description="Every action asks for confirmation. The server checks each change: invalid steps are refused, and rejecting or cancelling needs a reason the customer can see.">
+            <ReservationActions status={r.status} onAct={act} onStale={reload} />
           </AdminCard>
 
           <AdminCard title="Status history" description="Who changed the status, and when.">

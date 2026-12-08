@@ -62,3 +62,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   car_added: "New car added",
   reservation_created: "New reservation created",
 };
+
+/** Payment status of a booking. Only "not_connected" exists until a payments module is built; anything else is shown as sent. */
+export const PAYMENT_STATUS_LABELS: Record<string, string> = { not_connected: "Not connected" };
+export const paymentStatusLabel = (s: string) => PAYMENT_STATUS_LABELS[s] ?? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

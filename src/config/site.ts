@@ -13,7 +13,7 @@ export const siteConfig = {
   /** Placeholder contact details. Replace before launch. */
   contact: {
     email: "hello@capitalcarsharing.example",
-    phone: "+00 000 000 0000",
+    phone: "+1 (469) 455-3153",
     hours: "Daily, 8am to 10pm",
   },
 } as const;

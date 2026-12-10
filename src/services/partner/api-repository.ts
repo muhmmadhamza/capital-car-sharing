@@ -152,12 +152,4 @@ export const apiPartnerDataRepository: PartnerDataRepository = {
   async completeReservation(_partnerId, reservationId) {
     return mapPartnerReservation(await guard(() => partnerService.completeReservation(requireReservationId(reservationId)), "conflict"));
   },
-
-  getEarningsTotals: () => guard(() => partnerService.getEarningsTotals()),
-
-  listBookingEarnings: (_partnerId, page) => guard(() => partnerService.listBookingEarnings({ page, limit: 10 })),
-
-  async getBookingEarnings(_partnerId, reservationId) {
-    return guard(() => partnerService.getBookingEarnings(requireReservationId(reservationId)));
-  },
 };

@@ -15,9 +15,6 @@ import { getReservationById, setReservationStatus } from "@/services/admin/reser
 import { StatusHistory } from "@/components/ui/StatusHistory";
 import type { ReservationStatus } from "@/types/reservation";
 import { BODY_TYPE_LABELS } from "@/types/car";
-import { PaymentStateBadge } from "@/components/payments/PaymentBadges";
-import { METHOD_LABELS, PURPOSE_LABELS, formatAmount, paymentState } from "@/features/payments/status";
-import type { PaymentMethod } from "@/types/payment";
 import { BuildingIcon } from "../AdminIcons";
 import { AdminCard } from "../controls";
 import { ReservationActions } from "./ReservationActions";
@@ -153,32 +150,15 @@ export function ReservationDetailsView({ id }: { id: string }) {
             </div>
           </AdminCard>
 
-          <AdminCard title="Payment" description="Online payments for this booking, as recorded by the server.">
+          <AdminCard title="Payment" description="Display only. Online payments, refunds and payouts are not part of this module.">
             <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-              <Meta label="Payment status" value={<StatusPill tone={pay.status === "paid" ? "success" : pay.status === "not_connected" ? "navy" : "gold"}>{paymentStatusLabel(pay.status)}</StatusPill>} />
-              <Meta label="Method" value={pay.method ? METHOD_LABELS[pay.method as PaymentMethod] ?? pay.method : "—"} />
+              <Meta label="Payment status" value={<StatusPill tone="navy">{paymentStatusLabel(pay.status)}</StatusPill>} />
+              <Meta label="Method" value={pay.method ?? "—"} />
               <Meta label="Amount recorded" value={money(pay.amounts.total)} />
               <Meta label="Currency" value={pay.currency ?? "—"} />
             </dl>
-            {pay.message ? <p className="mt-4 text-sm text-muted">{pay.message}</p> : null}
-            {pay.records.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">No payment records yet.</p>
-            ) : (
-              <ul className="mt-4 divide-y divide-navy-900/10 border-t border-navy-900/10">
-                {pay.records.map((rec) => (
-                  <li key={rec.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                    <div className="min-w-0">
-                      <Link href={`/admin/payments/${rec.id}`} className="font-mono text-xs font-semibold text-navy-900 hover:text-gold-700">{rec.reference}</Link>
-                      <p className="text-xs text-muted">{PURPOSE_LABELS[rec.purpose]} · {METHOD_LABELS[rec.method]}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-semibold">{formatAmount(rec.amount, rec.currency)}</span>
-                      <PaymentStateBadge state={paymentState(rec)} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <p className="mt-4 text-sm text-muted">{pay.message}</p>
+            {pay.records.length === 0 ? <p className="mt-2 text-sm text-muted">No payment records yet.</p> : null}
           </AdminCard>
 
           <AdminCard title="Reservation">

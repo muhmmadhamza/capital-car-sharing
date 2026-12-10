@@ -1,15 +1,3 @@
-import type {
-  AdminPayment,
-  AdminPaypalAccount,
-  AdminPaymentDetail,
-  AdminPaymentPage,
-  AdminPaymentQuery,
-  AdminPaymentStats,
-  AdminRefund,
-  AdminRefundPage,
-  AdminRefundQuery,
-  AdminRefundRequest,
-} from "@/types/payment";
 import type { ReservationStatus } from "@/types/reservation";
 import type {
   Admin,
@@ -141,30 +129,4 @@ export interface AdminSettingsRepository {
   updateProfile(changes: AdminProfileUpdate): Promise<AdminProfile>;
   /** Also stores the fresh session token; the admin's other sessions end. Resolves with the API's confirmation. */
   changePassword(input: AdminPasswordChange): Promise<string>;
-}
-
-/**
- * Payments and refunds for the admin. Everything comes from the API (PayPal results are confirmed by the server, never by
- * this app). Endpoints: GET /admin/payments, /admin/payments/:id, POST /admin/payments/:id/refunds, GET /admin/refunds,
- * POST /admin/refunds/:id/verify, GET /admin/earnings.
- */
-export interface AdminPaymentRepository {
-  /** One page of payments. Only the status, method and reference filters exist on the server. */
-  listPayments(query: AdminPaymentQuery): Promise<AdminPaymentPage>;
-  /** Every payment matching the server filters, read page by page. `truncated` is true when there are more than were read. */
-  listAllPayments(query: Omit<AdminPaymentQuery, "page" | "limit">): Promise<{ payments: AdminPayment[]; total: number; truncated: boolean }>;
-  /** Null when there is no payment with that id. */
-  getPayment(id: number): Promise<AdminPaymentDetail | null>;
-  getPaymentStats(): Promise<AdminPaymentStats>;
-  /** Amount omitted = refund everything still refundable. The server checks the amount and confirms the result with PayPal. */
-  refundPayment(paymentId: number, request: AdminRefundRequest, idempotencyKey: string): Promise<{ refund: AdminRefund; replayed: boolean }>;
-  listRefunds(query: AdminRefundQuery): Promise<AdminRefundPage>;
-  /** Asks PayPal about a refund that is still pending and returns what the server then recorded. */
-  verifyRefund(id: number): Promise<AdminRefund>;
-  /** GET /admin/partners/:id/paypal. Null until the partner has been connected. */
-  getPartnerPaypal(partnerId: number): Promise<AdminPaypalAccount | null>;
-  /** POST /admin/partners/:id/paypal/onboarding-link. A PayPal page the partner completes to connect their seller account. */
-  createPartnerPaypalLink(partnerId: number): Promise<string>;
-  /** POST /admin/partners/:id/paypal/verify. PayPal confirms the account through the server; the result says whether it can take payments. */
-  verifyPartnerPaypal(partnerId: number, merchantId: string): Promise<AdminPaypalAccount>;
 }

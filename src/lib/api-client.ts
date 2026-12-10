@@ -86,12 +86,12 @@ function buildUrl(path: string, params?: Params) {
   return url.toString();
 }
 
-async function request<T>(method: string, path: string, opts: { params?: Params; body?: unknown; headers?: Record<string, string> } = {}): Promise<ApiResult<T>> {
+async function request<T>(method: string, path: string, opts: { params?: Params; body?: unknown } = {}): Promise<ApiResult<T>> {
   if (!isApiConfigured) {
     throw new ApiError("The server address is not configured. Set NEXT_PUBLIC_API_URL and restart the app.", 0);
   }
 
-  const headers: Record<string, string> = { ...opts.headers, Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json" };
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
@@ -249,7 +249,7 @@ export const api = {
   uploadForm,
   download,
   get: <T>(path: string, params?: Params) => request<T>("GET", path, { params }),
-  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>("POST", path, { body, headers }),
+  post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body }),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, { body }),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, { body }),
   delete: <T>(path: string) => request<T>("DELETE", path),

@@ -36,18 +36,3 @@ export function usePartnerReservation(reservationId: string) {
   const id = usePartnerId();
   return useAsync(() => partnerData.getReservation(id, reservationId), [id, reservationId]);
 }
-
-export function usePartnerEarningsTotals() {
-  const id = usePartnerId();
-  return useAsync(() => partnerData.getEarningsTotals(id), [id]);
-}
-
-export function usePartnerBookingEarnings(page: number) {
-  const id = usePartnerId();
-  return useAsync(() => partnerData.listBookingEarnings(id, page), [id, page]);
-}
-
-export function usePartnerEarningEntries(reservationId: string) {
-  const id = usePartnerId();
-  return useAsync(() => partnerData.getBookingEarnings(id, reservationId), [id, reservationId]);
-}

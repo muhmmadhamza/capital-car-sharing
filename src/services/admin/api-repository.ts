@@ -23,11 +23,8 @@ import type {
   PartnerStatus,
 } from "@/types/admin";
 import { adminService, type AdminAccount } from "../api/admin.service";
-import { adminPaymentsService } from "../api/admin-payments.service";
 import { authService } from "../api/auth.service";
-import { PAGE_LIMIT, fetchAll } from "../api/paginate";
-import { buildMoneyRows } from "@/features/admin/payments";
-import type { AdminPayment, AdminPaymentQuery } from "@/types/payment";
+import { fetchAll } from "../api/paginate";
 import { guard, isServiceError, ServiceError, toLoginError, toServiceError, unavailable } from "../errors";
 import { bodyTypeFromApi, locationFromText, locationsFromCars } from "../mappers/cars";
 import { idOf, numericId, orEmpty, paintFor, toWallClock } from "../mappers/common";
@@ -38,7 +35,6 @@ import type {
   AdminCustomerRepository,
   AdminDashboardRepository,
   AdminPartnerRepository,
-  AdminPaymentRepository,
   AdminReservationRepository,
   AdminSettingsRepository,
 } from "./contracts";
@@ -580,76 +576,4 @@ export const apiAdminSettings: AdminSettingsRepository = {
     return toProfile(await settingsGuard(() => adminService.updateProfile(changes)));
   },
   changePassword: (input) => settingsGuard(() => adminService.changePassword(input)),
-};
-
-// ------------------------------------------------------------------------------------------------ payments
-
-/** Never read more than this many payments for one screen, whatever the server says. */
-const MAX_PAYMENT_PAGES = 20;
-
-/** Keeps the API's own wording for 502 and 503: "the result is not known yet" matters when money may have moved. */
-async function paymentsGuard<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 502 || e.status === 503)) throw new ServiceError(e.status === 502 ? "network" : "unavailable", e.message);
-    throw toServiceError(e);
-  }
-}
-
-export const apiAdminPayments: AdminPaymentRepository = {
-  listPayments: (query) => paymentsGuard(() => adminPaymentsService.list(query)),
-
-  async listAllPayments(query) {
-    return paymentsGuard(async () => {
-      const payments: AdminPayment[] = [];
-      let total = 0;
-      for (let page = 1; page <= MAX_PAYMENT_PAGES; page++) {
-        const res = await adminPaymentsService.list({ ...query, page, limit: PAGE_LIMIT });
-        payments.push(...res.payments);
-        total = res.total;
-        if (page >= res.totalPages || res.payments.length === 0) break;
-      }
-      return { payments, total, truncated: payments.length < total };
-    });
-  },
-
-  getPayment: (id) =>
-    paymentsGuard(async () => {
-      try {
-        return await adminPaymentsService.get(id);
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) return null;
-        throw e;
-      }
-    }),
-
-  async getPaymentStats() {
-    return paymentsGuard(async () => {
-      const count = async (status?: AdminPaymentQuery["status"]) => (await adminPaymentsService.list({ status, limit: 1 })).total;
-      const [total, successful, failed, pending, cancelled, refunded, partiallyRefunded, captured, earnings] = await Promise.all([
-        count(),
-        count("successful"),
-        count("failed"),
-        count("pending"),
-        count("cancelled"),
-        count("refunded"),
-        count("partially_refunded"),
-        apiAdminPayments.listAllPayments({ status: "successful" }),
-        adminPaymentsService.earnings(),
-      ]);
-      return {
-        counts: { total, successful, failed, pending, cancelled, refunded, partiallyRefunded },
-        money: buildMoneyRows(captured.payments, earnings),
-        moneyIncomplete: captured.truncated,
-      };
-    });
-  },
-
-  refundPayment: (paymentId, request, idempotencyKey) => paymentsGuard(() => adminPaymentsService.refund(paymentId, request, idempotencyKey)),
-  listRefunds: (query) => paymentsGuard(() => adminPaymentsService.listRefunds(query)),
-  verifyRefund: (id) => paymentsGuard(() => adminPaymentsService.verifyRefund(id)),
-  getPartnerPaypal: (partnerId) => paymentsGuard(() => adminPaymentsService.getSeller(partnerId)),
-  createPartnerPaypalLink: (partnerId) => paymentsGuard(() => adminPaymentsService.sellerLink(partnerId)),
-  verifyPartnerPaypal: (partnerId, merchantId) => paymentsGuard(() => adminPaymentsService.sellerVerify(partnerId, merchantId)),
 };

@@ -1,4 +1,3 @@
-import type { Payment } from "./payment";
 // API types: what the Node.js API sends and receives. Screens use the UI types in src/types and the mappers in src/services/mappers convert between the two.
 
 export type Role = 'customer' | 'partner' | 'admin';
@@ -141,7 +140,7 @@ export interface Reservation {
   /** Platform commission recorded at booking time. Admin only; customers and partners never receive it. */
   commissionPercent?: number | null;
   commissionAmount?: number | null;
-  /** Payment block of one booking: "not_connected" until a first online payment is recorded, then the payments themselves. */
+  /** Display-only payment block. There is no payment gateway yet, so `status` is "not_connected" and `records` is empty. */
   payment?: ReservationPayment;
 }
 
@@ -149,8 +148,7 @@ export interface ReservationPayment {
   status: string;
   method: string | null;
   currency: string | null;
-  /** Null once the booking has payment records. */
-  message: string | null;
+  message: string;
   amounts: {
     dailyPrice: number | null;
     rentalDays: number | null;
@@ -161,7 +159,8 @@ export interface ReservationPayment {
     commissionPercent: number | null;
     commissionAmount: number | null;
   };
-  records: Payment[];
+  /** Filled by a future payments module. */
+  records: unknown[];
 }
 
 /** GET /admin/reservations/stats */

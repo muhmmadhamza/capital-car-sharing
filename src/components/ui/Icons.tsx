@@ -21,13 +21,6 @@ function Base({ children, ...props }: IconProps) {
   );
 }
 
-export const WalletIcon = (p: IconProps) => (
-  <Base {...p}>
-    <rect x="3.5" y="6" width="17" height="13.5" rx="2.5" />
-    <path d="M3.5 10h17M16 14.5h1.5" />
-  </Base>
-);
-
 export const CheckIcon = (p: IconProps) => (
   <Base {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

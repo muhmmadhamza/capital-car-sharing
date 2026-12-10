@@ -1,6 +1,4 @@
-import type { ApiMeta } from "@/lib/api-client";
 import type { DateKey } from "@/types/booking";
-import type { BookingEarning, EarningEntry, EarningsTotals } from "@/types/payment";
 import type {
   Availability,
   BlockedRange,
@@ -30,7 +28,6 @@ import type {
  *   GET    /partners/me/reservations?status=&carId=&search=     (own cars only)
  *   GET    /partners/me/reservations/stats    GET /partners/me/reservations/:id   (404 for anyone else's)
  *   PATCH  /partners/me/reservations/:id/approve | /reject {reason} | /complete
- *   GET    /partners/me/earnings        /earnings/bookings        /earnings/bookings/:id   (read-only ledger)
  *
  * The server checks ownership and the status transition on every call; the screens only offer valid actions.
  */
@@ -62,10 +59,4 @@ export interface PartnerDataRepository {
   approveReservation(partnerId: string, reservationId: string): Promise<PartnerReservationView>;
   rejectReservation(partnerId: string, reservationId: string, reason: string): Promise<PartnerReservationView>;
   completeReservation(partnerId: string, reservationId: string): Promise<PartnerReservationView>;
-
-  /** One entry per currency; empty until a customer has paid. */
-  getEarningsTotals(partnerId: string): Promise<EarningsTotals[]>;
-  listBookingEarnings(partnerId: string, page: number): Promise<{ bookings: BookingEarning[]; meta?: ApiMeta }>;
-  /** Payments and refunds of one booking, oldest first. */
-  getBookingEarnings(partnerId: string, reservationId: string): Promise<EarningEntry[]>;
 }

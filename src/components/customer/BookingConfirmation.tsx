@@ -115,7 +115,7 @@ export function BookingConfirmation({ id }: { id: string }) {
               tax={r.pricing?.tax ?? 0}
               total={r.totalPrice}
             />
-            <p className="mt-3 text-xs leading-relaxed text-muted">Nothing has been charged yet. Once the booking is confirmed, you can pay from its details page.</p>
+            <p className="mt-3 text-xs leading-relaxed text-muted">Payments are not connected yet, so nothing has been charged.</p>
           </div>
         </div>
 

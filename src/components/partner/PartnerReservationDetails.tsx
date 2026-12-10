@@ -17,7 +17,6 @@ import type { ReservationStatus } from "@/types/reservation";
 import { formatDate, formatTime } from "@/lib/date";
 import { BODY_TYPE_LABELS } from "@/types/car";
 import { cn, formatPrice } from "@/lib/utils";
-import { BookingEarnings } from "./BookingEarnings";
 import { PartnerCarImage, carName } from "./parts";
 
 function Section({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
@@ -190,10 +189,7 @@ export function PartnerReservationDetails({ id }: { id: string }) {
                 {formatPrice(r.totalPrice)}
               </Row>
             </dl>
-          </Section>
-
-          <Section title="Your earnings">
-            <BookingEarnings key={r.status} reservationId={r.id} />
+            <p className="mt-3 text-xs leading-relaxed text-muted">Payments are not connected yet, so nothing has been charged or paid out.</p>
           </Section>
 
           <Section title="Status">

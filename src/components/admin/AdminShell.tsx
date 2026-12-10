@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { LogoMark } from "@/components/layout/Logo";
 import { Avatar } from "@/components/ui/Avatar";
-import { CarIcon, CloseIcon, DashboardIcon, ListIcon, LogoutIcon, MenuIcon, WalletIcon } from "@/components/ui/Icons";
+import { CarIcon, CloseIcon, DashboardIcon, ListIcon, LogoutIcon, MenuIcon } from "@/components/ui/Icons";
 import { siteConfig } from "@/config/site";
 import { ADMIN_LOGIN_PATH } from "@/features/admin/redirect";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,6 @@ const NAV: NavEntry[] = [
   { label: "Partners", href: "/admin/partners", icon: BuildingIcon, match: startsWith("/admin/partners") },
   { label: "Cars", href: "/admin/cars", icon: CarIcon, match: startsWith("/admin/cars") },
   { label: "Reservations", href: "/admin/reservations", icon: ListIcon, match: startsWith("/admin/reservations") },
-  { label: "Payments", href: "/admin/payments", icon: WalletIcon, match: startsWith("/admin/payments") },
   { label: "Settings", href: "/admin/settings", icon: SettingsIcon, match: startsWith("/admin/settings") },
 ];
 

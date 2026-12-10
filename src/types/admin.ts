@@ -1,4 +1,3 @@
-import type { Payment } from "@/types/payment";
 import type { BookingType, WallClock } from "./booking";
 import type { CarBodyType } from "./car";
 import type { ReservationStatus, StatusHistoryEntry } from "./reservation";
@@ -215,13 +214,12 @@ export interface AdminCarDetail extends AdminCarView {
 }
 
 /** One reservation with every related record resolved, for /admin/reservations/:id. */
-/** The booking's payment block from the server. `status` is "not_connected" until the first online payment is recorded; `records` are those payments. */
+/** Display-only payment information. No online payments exist yet, so `status` is "not_connected" and `records` is empty. */
 export interface AdminPaymentSummary {
   status: string;
   method: string | null;
   currency: string | null;
-  /** Null once the booking has payment records. */
-  message: string | null;
+  message: string;
   amounts: {
     dailyPrice: number | null;
     rentalDays: number | null;
@@ -232,7 +230,7 @@ export interface AdminPaymentSummary {
     commissionPercent: number | null;
     commissionAmount: number | null;
   };
-  records: Payment[];
+  records: unknown[];
 }
 
 /** The amounts recorded when the booking was made. Optional parts are missing on bookings that predate the pricing columns. */

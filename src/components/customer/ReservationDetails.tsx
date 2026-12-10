@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { ReservationPaymentPanel } from "@/components/payments/ReservationPaymentPanel";
 import { CarImageView } from "@/components/cars/CarImageView";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormField";
@@ -109,6 +110,10 @@ export function ReservationDetails({ id }: { id: string }) {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_20rem]">
         <div className="space-y-5">
+          <Section title="Payment">
+            <ReservationPaymentPanel key={`${r.id}:${r.status}`} reservationId={Number(r.id)} status={r.status} />
+          </Section>
+
           <section className={cn(panel, "overflow-hidden")}>
             <div className="aspect-[16/8] max-h-72 w-full">
               <CarImageView car={r.car} image={r.car.images[0]} />
@@ -196,9 +201,9 @@ export function ReservationDetails({ id }: { id: string }) {
               tax={r.pricing?.tax ?? 0}
               total={r.totalPrice}
             />
-            <p className="mt-3 text-xs leading-relaxed text-muted">
-              {r.car.depositAmount !== undefined ? `A refundable security deposit of ${formatPrice(r.car.depositAmount)} applies at pickup. ` : ""}Payments are not connected yet, so nothing has been charged.
-            </p>
+            {r.car.depositAmount !== undefined ? (
+              <p className="mt-3 text-xs leading-relaxed text-muted">A refundable security deposit of {formatPrice(r.car.depositAmount)} applies at pickup.</p>
+            ) : null}
           </Section>
 
           <Section title="Status">
@@ -222,7 +227,7 @@ export function ReservationDetails({ id }: { id: string }) {
                     <p id="cancel-title" className="text-sm font-semibold text-[#8E1D17]">
                       Cancel this reservation?
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#8E1D17]/90">This cannot be undone. The car will be released for other customers.</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#8E1D17]/90">This cannot be undone. The car will be released for other customers. Money already paid is not refunded automatically.</p>
                     <label htmlFor="cancel-reason" className="mt-3 block text-xs font-medium text-[#8E1D17]">
                       Reason (optional)
                     </label>

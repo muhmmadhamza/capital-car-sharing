@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Avatar } from "@/components/ui/Avatar";
-import { CalendarIcon, DashboardIcon, ListIcon, LogoutIcon, ShieldIcon, UserIcon } from "@/components/ui/Icons";
+import { CalendarIcon, DashboardIcon, ListIcon, LogoutIcon, ShieldIcon, UserIcon, WalletIcon } from "@/components/ui/Icons";
 import { formatIsoDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ const items = [
   { label: "Dashboard", href: "/customer/dashboard", icon: DashboardIcon },
   { label: "My Reservations", href: "/customer/reservations", icon: ListIcon },
   { label: "Reserve Ahead", href: "/customer/advance", icon: CalendarIcon },
+  { label: "Payments", href: "/customer/payments", icon: WalletIcon },
   { label: "Verification", href: "/customer/verification", icon: ShieldIcon },
   { label: "Profile", href: "/customer/profile", icon: UserIcon },
 ] as const;

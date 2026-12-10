@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/Avatar";
-import { CalendarIcon, CarIcon, DashboardIcon, ListIcon, LogoutIcon, PlusIcon, UserIcon } from "@/components/ui/Icons";
+import { CalendarIcon, CarIcon, DashboardIcon, ListIcon, LogoutIcon, PlusIcon, UserIcon, WalletIcon } from "@/components/ui/Icons";
 import { cn } from "@/lib/utils";
 import { usePartnerAuth } from "./PartnerAuthProvider";
 
@@ -13,6 +13,7 @@ const items = [
   { label: "Add Car", href: "/partner/cars/new", icon: PlusIcon, match: (p: string) => p === "/partner/cars/new" },
   { label: "Availability", href: "/partner/availability", icon: CalendarIcon, match: (p: string) => p.startsWith("/partner/availability") },
   { label: "Reservations", href: "/partner/reservations", icon: ListIcon, match: (p: string) => p.startsWith("/partner/reservations") },
+  { label: "Earnings", href: "/partner/earnings", icon: WalletIcon, match: (p: string) => p.startsWith("/partner/earnings") },
   { label: "Profile", href: "/partner/profile", icon: UserIcon, match: (p: string) => p.startsWith("/partner/profile") },
 ] as const;
 

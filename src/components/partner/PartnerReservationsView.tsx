@@ -152,7 +152,7 @@ export function PartnerReservationsView() {
 
   return (
     <div>
-      <PageHeader title="Reservations" description="Every booking on your cars. Payments are not connected yet, so amounts are for reference." />
+      <PageHeader title="Reservations" description="Every booking on your cars. Amounts shown are booking totals; see Earnings for what has been paid." />
 
       {pendingCount > 0 && filters.status === "all" ? (
         <p role="status" className="mb-4 rounded-xl border border-gold-700/30 bg-gold-500/15 px-4 py-3 text-sm font-medium text-navy-900">

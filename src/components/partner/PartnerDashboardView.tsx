@@ -10,6 +10,7 @@ import { usePartnerCars, usePartnerReservations, usePartnerStats } from "@/hooks
 import { formatDateTime } from "@/lib/date";
 import { formatPrice } from "@/lib/utils";
 import { usePartnerAuth } from "./PartnerAuthProvider";
+import { EarningsSummary } from "./EarningsSummary";
 import { CarStatusBadge, PartnerCarImage, StatCard, carName } from "./parts";
 
 export function PartnerDashboardView() {
@@ -75,7 +76,19 @@ export function PartnerDashboardView() {
         </section>
       )}
 
-      <div className="grid gap-8 xl:grid-cols-2">
+      <section aria-labelledby="earnings-heading">
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <h2 id="earnings-heading" className="text-lg font-semibold text-navy-900">
+            Earnings
+          </h2>
+          <Link href="/partner/earnings" className="text-sm font-semibold text-navy-900 underline underline-offset-2 hover:text-gold-700">
+            View details
+          </Link>
+        </div>
+        <EarningsSummary />
+      </section>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-2">
         <section aria-labelledby="upcoming-heading">
           <div className="mb-3 flex items-center justify-between gap-4">
             <h2 id="upcoming-heading" className="text-lg font-semibold text-navy-900">

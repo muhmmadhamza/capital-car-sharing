@@ -13,6 +13,7 @@ import { getPartnerById } from "@/services/admin/partner.service";
 import type { AdminCarView, AdminPartnerDetail, AdminPartnerRow } from "@/types/admin";
 import { CheckCircleIcon, PauseCircleIcon } from "../AdminIcons";
 import { ReservationsList } from "../ReservationsList";
+import { PartnerPaypalCard } from "./PartnerPaypalCard";
 import { BackLink, DangerButton, EmptyState, ErrorState, LoadingRows, Meta, PageHeader, StatusPill, panel, useScrollToHash } from "../ui";
 import { usePartnerActions } from "./usePartnerActions";
 
@@ -185,6 +186,8 @@ export function PartnerDetailsView({ id }: { id: string }) {
           </div>
         </section>
       </div>
+
+      <PartnerPaypalCard partnerId={Number(partner.id)} />
 
       <section id="cars" aria-labelledby="cars-heading" className={`${panel} mt-6 scroll-mt-24`}>
         <div className="flex items-center justify-between gap-3 border-b border-navy-900/10 px-4 py-4 sm:px-5">

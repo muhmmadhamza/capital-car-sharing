@@ -63,7 +63,7 @@ export function PartnerCarImage({
   );
 }
 
-export function StatCard({ label, value, hint, tone, className }: { label: string; value: number | null | undefined; hint?: string; tone: string; className?: string }) {
+export function StatCard({ label, value, hint, tone, className }: { label: string; value: number | string | null | undefined; hint?: string; tone: string; className?: string }) {
   return (
     <div className={cn("relative overflow-hidden rounded-2xl border border-navy-900/10 bg-white p-5 shadow-card", className)}>
       <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1", tone)} />
@@ -76,7 +76,7 @@ export function StatCard({ label, value, hint, tone, className }: { label: strin
           <span className="sr-only">Not available yet</span>
         </p>
       ) : (
-        <p className="mt-1 font-display text-4xl font-semibold text-navy-900">{value}</p>
+        <p className={cn("mt-1 break-words font-display font-semibold text-navy-900", typeof value === "string" ? "text-2xl" : "text-4xl")}>{value}</p>
       )}
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
     </div>

@@ -1,5 +1,6 @@
 import { api } from '@/lib/api-client';
 import type { ApiMeta } from '@/lib/api-client';
+import type { BookingEarning, EarningEntry, EarningsTotals } from '@/types/payment';
 import type { BookingType, Car, CarAvailability, CarInput, PartnerProfile, Reservation, ReservationStatus } from '@/types/api';
 
 /** Counts for the partner dashboard. The advance fields are missing when the API predates advance reservations. */
@@ -38,6 +39,22 @@ export const partnerService = {
   async completeReservation(id: number | string): Promise<Reservation> {
     const { data } = await api.patch<{ reservation: Reservation }>(`/partners/me/reservations/${id}/complete`, {});
     return data.reservation;
+  },
+
+  /** The partner's own ledger; the partner comes from the session. */
+  async getEarningsTotals(): Promise<EarningsTotals[]> {
+    const { data } = await api.get<{ totals: EarningsTotals[] }>('/partners/me/earnings');
+    return data.totals;
+  },
+
+  async listBookingEarnings(params: { page?: number; limit?: number } = {}): Promise<{ bookings: BookingEarning[]; meta?: ApiMeta }> {
+    const { data, meta } = await api.get<{ bookings: BookingEarning[] }>('/partners/me/earnings/bookings', params);
+    return { bookings: data.bookings, meta };
+  },
+
+  async getBookingEarnings(reservationId: number): Promise<EarningEntry[]> {
+    const { data } = await api.get<{ entries: EarningEntry[] }>(`/partners/me/earnings/bookings/${reservationId}`);
+    return data.entries;
   },
 
   async getProfile(): Promise<PartnerProfile> {
